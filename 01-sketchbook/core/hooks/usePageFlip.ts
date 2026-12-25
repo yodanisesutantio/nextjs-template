@@ -1,0 +1,181 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  type PointerEvent,
+} from "react";
+import { SPREADS } from "@/data/spreads";
+
+type Direction = "next" | "prev";
+export type Flip = {
+  direction: Direction;
+  fromIndex: number;
+  toIndex: number;
+  progress: number;
+  mode: "dragging" | "settling";
+};
+type State = { index: number; activeFlip: Flip | null; target: 0 | 1 };
+type Action =
+  | { type: "turn" | "grab"; direction: Direction }
+  | { type: "move" | "frame"; progress: number }
+  | { type: "release"; progress: number; velocity: number }
+  | { type: "finish" };
+
+function reduce(state: State, action: Action): State {
+  const { index, activeFlip: flip } = state;
+  switch (action.type) {
+    case "turn":
+    case "grab": {
+      if (flip || SPREADS.length < 2) return state;
+      const step = action.direction === "next" ? 1 : -1;
+      return {
+        index,
+        target: 1,
+        activeFlip: {
+          direction: action.direction,
+          fromIndex: index,
+          toIndex: (index + step + SPREADS.length) % SPREADS.length,
+          mode: action.type === "grab" ? "dragging" : "settling",
+          progress: 0,
+        },
+      };
+    }
+    case "move":
+    case "frame":
+      if (flip?.mode !== (action.type === "move" ? "dragging" : "settling"))
+        return state;
+      return { ...state, activeFlip: { ...flip, progress: action.progress } };
+    case "release":
+      if (flip?.mode !== "dragging") return state;
+      return {
+        index,
+        target: action.progress >= 0.45 || action.velocity > 0.6 ? 1 : 0,
+        activeFlip: { ...flip, progress: action.progress, mode: "settling" },
+      };
+    case "finish":
+      if (flip?.mode !== "settling") return state;
+      return {
+        index: state.target ? flip.toIndex : index,
+        activeFlip: null,
+        target: 1,
+      };
+  }
+}
+
+type Drag = {
+  id: number;
+  sign: number;
+  width: number;
+  startX: number;
+  lastX: number;
+  lastTime: number;
+  velocity: number;
+};
+
+export function usePageFlip() {
+  const [{ index, activeFlip: flip, target }, dispatch] = useReducer(reduce, {
+    index: 0,
+    activeFlip: null,
+    target: 1,
+  });
+  const drag = useRef<Drag | null>(null);
+  const settling = flip?.mode === "settling";
+  const progress = flip?.progress ?? 0;
+
+  useEffect(() => {
+    function keydown(event: KeyboardEvent) {
+      if (
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.defaultPrevented ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest("input,textarea,select,[contenteditable]"))
+      )
+        return;
+      if (SPREADS.length < 2) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      if (!event.repeat)
+        dispatch({
+          type: "turn",
+          direction: event.key === "ArrowLeft" ? "prev" : "next",
+        });
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!settling) return;
+    const distance = target - progress;
+    if (
+      !distance ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      dispatch({ type: "finish" });
+      return;
+    }
+    const start = performance.now();
+    const duration = 160 + 490 * Math.abs(distance);
+    let frame: number;
+    function tick(now: number) {
+      const t = Math.max(0, (now - start) / duration);
+      if (t >= 1) return dispatch({ type: "finish" });
+      const eased = t * t * (3 - 2 * t);
+      dispatch({ type: "frame", progress: progress + distance * eased });
+      frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settling, target]);
+
+  function grab(event: PointerEvent<HTMLDivElement>, direction: Direction) {
+    if (flip || drag.current || !event.isPrimary || event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      id: event.pointerId,
+      sign: direction === "next" ? -1 : 1,
+      width:
+        event.currentTarget.parentElement!.getBoundingClientRect().width / 2,
+      startX: event.clientX,
+      lastX: event.clientX,
+      lastTime: event.timeStamp,
+      velocity: 0,
+    };
+    dispatch({ type: "grab", direction });
+  }
+
+  function track(event: PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    if (!d || event.pointerId !== d.id) return;
+    const end = event.type !== "pointermove";
+    const x =
+      event.type === "pointercancel" || event.type === "lostpointercapture"
+        ? d.lastX
+        : event.clientX;
+    const dt = event.timeStamp - d.lastTime;
+    if (x !== d.lastX) {
+      d.velocity = (d.sign * (x - d.lastX)) / Math.max(1, dt);
+      d.lastX = x;
+      d.lastTime = event.timeStamp;
+    } else if (dt > 80) d.velocity = 0;
+    const value = Math.min(1, Math.max(0, (d.sign * (x - d.startX)) / d.width));
+    if (end) {
+      drag.current = null;
+      dispatch({ type: "release", progress: value, velocity: d.velocity });
+    } else if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      dispatch({ type: "move", progress: value });
+  }
+
+  const turn = useCallback((direction: Direction) => {
+    dispatch({ type: "turn", direction });
+  }, []);
+
+  return { index, flip, grab, track, turn };
+}

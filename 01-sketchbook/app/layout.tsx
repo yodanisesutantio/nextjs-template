@@ -1,3 +1,4 @@
+import { SITE } from "@/data/site";
 import type { Metadata } from "next";
 import {
   Geist,
@@ -37,15 +38,15 @@ const indieFlower = Indie_Flower({
 });
 
 export const metadata: Metadata = {
-  title: "01 - Sketchbook",
-  description: "A Sketchbook-styled website template",
+  title: SITE.name,
+  description: SITE.description,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={`en`}
-      className={`${geistSans.variable} ${geistMono.variable} ${jua.variable} ${googleSans.variable} ${indieFlower} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${jua.variable} ${googleSans.variable} ${indieFlower.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className={`min-h-full flex flex-col`}>

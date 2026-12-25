@@ -25,3 +25,37 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  #page-help {
+    opacity: 0;
+    transition:
+      opacity 300ms ease,
+      display 300ms allow-discrete,
+      overlay 300ms allow-discrete;
+  }
+
+  /* Blur the contents so the fixed arrow keys stay relative to the viewport. */
+  #page-help > div {
+    filter: blur(6px);
+    transition: filter 300ms ease;
+  }
+
+  #page-help:popover-open {
+    opacity: 1;
+  }
+
+  #page-help:popover-open > div {
+    filter: none;
+  }
+
+  @starting-style {
+    #page-help:popover-open {
+      opacity: 0;
+    }
+
+    #page-help:popover-open > div {
+      filter: blur(6px);
+    }
+  }
+}

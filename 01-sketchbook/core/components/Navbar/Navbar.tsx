@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
+import { SITE } from "@/data/site";
 import { Moon, Sun, SunMoon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
@@ -19,12 +20,13 @@ export default function Navbar() {
     >
       <div className={`col-span-2`}></div>
       <h1
-        className={`col-span-5 text-center font-bold text-black dark:text-zinc-50`}
+        className={`col-span-5 text-center uppercase font-bold text-black dark:text-zinc-50`}
       >
-        SKETCHBOOK
+        {SITE.name}
       </h1>
       <div className={`col-span-2 flex justify-end`}>
         <button
+          aria-label={`Toggle color theme`}
           type={`button`}
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
           className={`text-black dark:text-zinc-50`}
