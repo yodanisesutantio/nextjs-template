@@ -5,3 +5,7 @@ Use template literals for all string literals in JSX attributes and component pr
 ```tsx
 <button id={`save`} type={`button`} className={`font-bold`} disabled={isSaving} />
 ```
+
+## Component location
+
+Keep React components in `core/components/`, grouped by feature. Place related components together, such as `core/components/Sketchbook/SketchbookFlip.tsx`. Use relative imports within a feature and `@/core/components/...` from elsewhere. Do not create a top-level `components/` directory.

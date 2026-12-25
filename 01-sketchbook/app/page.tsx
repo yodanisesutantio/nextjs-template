@@ -1,6 +1,7 @@
 "use-client";
 
 import Navbar from "@/core/components/Navbar/Navbar";
+import Sketchbook from "@/core/components/Sketchbook/Sketchbook";
 
 export default function Home() {
   return (
@@ -11,7 +12,9 @@ export default function Home() {
       <div className={`flex flex-1 w-full flex-col px-12 lg:px-32 xl:px-40`}>
         <main
           className={`flex flex-1 w-full flex-col items-center justify-between bg-white dark:bg-black sm:items-start`}
-        ></main>
+        >
+          <Sketchbook />
+        </main>
       </div>
     </div>
   );
