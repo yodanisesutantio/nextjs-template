@@ -12,23 +12,31 @@ export type Spread = {
 
 export const SPREADS: [Spread, ...Spread[]] = [
   {
-    title: "Joo Chiat Shophouse",
-    left: "Page 1 — Left",
-    right: "Page 2 — Right",
+    title: "One more daisy",
+    leftImage: "/images/bouquet.webp",
+    left: "Clara bought daisies.\nEleven, to be exact.",
+    rightImage: "/images/flower-stall.webp",
+    right: "Leo had the twelfth.\nAnd the courage\nto say hello.",
   },
   {
-    title: "Buddha Tooth Relic Temple",
-    left: "Page 3 — Left",
-    right: "Page 4 — Right",
+    title: "A picnic for two",
+    leftImage: "/images/walk.webp",
+    left: "On their first date,\nthey took the long way\nto the lake.",
+    rightImage: "/images/basket.webp",
+    right: "The tea went cold.\nThey were too busy\ntelling stories.",
   },
   {
-    title: "The Merlion",
-    left: "Page 5 — Left",
-    right: "Page 6 — Right",
+    title: "By the sea",
+    leftImage: "/images/ring.webp",
+    left: "Years later, Leo packed\na tiny box instead\nof a picnic.",
+    rightImage: "/images/question.webp",
+    right: "“Will you marry me?”\nClara said yes before\nhe could finish.",
   },
   {
-    title: "Gardens by the Bay",
-    left: "Page 7 — Left",
-    right: "Page 8 — Right",
+    title: "You’re invited",
+    leftImage: "/images/letter.webp",
+    left: "Now there’s a letter\nwith your name on it.",
+    rightImage: "/images/dance.webp",
+    right: "Come dance with us\non our wedding day!",
   },
 ];

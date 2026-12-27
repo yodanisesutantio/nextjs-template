@@ -177,7 +177,7 @@ export function PageTour({
         type={`button`}
         aria-label={`How to turn pages`}
         popoverTarget={`page-help`}
-        className={`fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-20 size-11 rounded-full border border-stone-300 bg-stone-50 text-xl font-medium text-stone-800 shadow-md hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100`}
+        className={`fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-20 ink-button`}
       >
         ?
       </button>
@@ -190,7 +190,7 @@ export function PageTour({
             event.newState === "open" ? "drag" : drag ? null : "closing-keys",
           )
         }
-        className={`fixed inset-auto bottom-[calc(1rem+env(safe-area-inset-bottom))] inset-x-0 mx-auto my-0 max-h-[45dvh] w-[min(28rem,calc(100vw-2rem))] overflow-auto rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm text-stone-800 shadow-xl max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100`}
+        className={`tour-card fixed inset-auto bottom-[calc(1rem+env(safe-area-inset-bottom))] inset-x-0 mx-auto my-0 max-h-[45dvh] w-[min(28rem,calc(100vw-2rem))] overflow-auto rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm text-stone-800 shadow-xl max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100`}
       >
         <div aria-live={`polite`} aria-atomic={true}>
           <h2 className={`mb-1 font-semibold`}>

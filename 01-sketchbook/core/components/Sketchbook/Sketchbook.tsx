@@ -1,5 +1,7 @@
 "use client";
 
+import { SITE } from "@/data/site";
+import { useBookIntro } from "@/core/hooks/useBookIntro";
 import { PageTour, usePageTour } from "./PageTour";
 import { SPREADS } from "@/data/spreads";
 import { usePageFlip } from "@/core/hooks/usePageFlip";
@@ -7,8 +9,11 @@ import { FoldingLeaf, Page } from "./FoldingLeaf";
 
 export default function Sketchbook() {
   const { index, flip: activeFlip, grab, track, turn } = usePageFlip();
+  const { cover, phase, seed, preview, open, skip } = useBookIntro();
+  const reading = phase === "ready";
   const tour = usePageTour();
   const flip =
+    preview ??
     activeFlip ??
     (tour.progress > 0
       ? {
@@ -22,19 +27,21 @@ export default function Sketchbook() {
   const progress = flip?.progress ?? 0;
   const multiple = SPREADS.length > 1;
   const next = flip?.direction === "next";
-  const current = SPREADS[index];
+  const current = SPREADS[preview?.fromIndex ?? index];
   const destination = SPREADS[flip?.toIndex ?? index];
   const shadowOffset = (next ? 1 : -1) * Math.cos(progress * Math.PI);
   const bend = Math.sin(progress * Math.PI);
 
   return (
-    <div className={`mx-auto w-full max-w-4xl p-2 sm:p-4`}>
+    <div
+      data-intro={phase}
+      data-layout={seed}
+      className={`journal-book mx-auto select-none`}
+    >
       <div
-        className={`relative isolate aspect-[2/1] w-full rounded-xl shadow-xl [container-type:inline-size] [perspective:clamp(700px,145vw,2100px)] dark:ring-1 dark:ring-stone-600`}
+        className={`binding relative isolate aspect-[2/1] w-full rounded-xl [container-type:inline-size] [perspective:clamp(700px,145vw,2100px)] dark:ring-1 dark:ring-stone-600`}
       >
-        <div
-          className={`absolute -inset-x-1 top-1 bottom-0 rounded-xl bg-stone-400 shadow-[0_2px_#eee4cf,0_3px_#a39883,0_5px_#eee4cf,0_7px_#685746]`}
-        />
+        <div className={`page-block`} />
         {(["left", "right"] as const).map((side) => (
           <div
             key={side}
@@ -61,9 +68,27 @@ export default function Sketchbook() {
           className={`absolute inset-y-0 left-1/2 w-[9%] -translate-x-1/2 bg-linear-to-r from-transparent via-stone-900 to-transparent`}
           style={{ opacity: 0.15 + bend * 0.32 }}
         />
+        {phase === "cover" && (
+          <div
+            className={`front-cover`}
+            aria-hidden={true}
+            ref={cover}
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) open();
+            }}
+          >
+            <div className={`cloth`}>
+              <span>{SITE.collection}</span>
+            </div>
+            <div className={`inside-cover`}>
+              <Page spread={SPREADS[0]} side={`left`} />
+            </div>
+          </div>
+        )}
         {flip && <FoldingLeaf flip={flip} />}
         {!activeFlip && tour.cursor}
-        {multiple &&
+        {reading &&
+          multiple &&
           (["prev", "next"] as const).map((direction) => (
             <div
               key={direction}
@@ -78,12 +103,28 @@ export default function Sketchbook() {
             />
           ))}
       </div>
-      <p aria-live={`polite`} aria-atomic={true} className={`sr-only`}>
-        {[current.title, current.date, current.location]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {multiple && (
+      {!reading && (
+        <button className={`skip-intro`} type={`button`} onClick={skip}>
+          Skip intro
+        </button>
+      )}
+      <div
+        className={`legend`}
+        aria-live={reading ? `polite` : `off`}
+        aria-atomic={true}
+      >
+        <span className={`folio`}>
+          {String(index + 1).padStart(2, "0")} /{" "}
+          {String(SPREADS.length).padStart(2, "0")}
+        </span>
+        <p>
+          {[current.title, current.location, current.date]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      {multiple && <p className={`hint`}>Drag a page edge or use ← →</p>}
+      {reading && multiple && (
         <PageTour
           run={tour.run}
           flipping={!!activeFlip}

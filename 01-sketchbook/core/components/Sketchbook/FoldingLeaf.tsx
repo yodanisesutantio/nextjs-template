@@ -14,30 +14,43 @@ export function Page({
   const left = side === "left";
   const art = spread.image || spread.spreadImage;
   const image = art || spread[left ? "leftImage" : "rightImage"];
+  const story = !art && image && spread[side];
   return (
     <div
-      className={`absolute inset-0 overflow-hidden bg-[#fff9eb] text-stone-800 dark:bg-[#e9dfcb] [backface-visibility:hidden] ${left ? "rounded-l-xl" : "rounded-r-xl"}`}
+      data-story={
+        story ? (SPREADS.indexOf(spread) * 2 + (left ? 0 : 1)) % 4 : undefined
+      }
+      className={`paper-sheet absolute inset-0 overflow-hidden bg-[var(--sheet)] text-stone-800 [backface-visibility:hidden] ${left ? "rounded-l-xl" : "rounded-r-xl"}`}
     >
       {image && (
         <div
-          className={`absolute inset-y-0 ${left ? "left-0" : "right-0"} ${art ? "w-[200%]" : "w-full"}`}
+          className={
+            story
+              ? `absolute inset-x-[7%] top-[7%] h-[57%] mix-blend-multiply`
+              : `absolute inset-y-0 ${left ? "left-0" : "right-0"} ${art ? "w-[200%]" : "w-full"}`
+          }
         >
           <Image
+            loading={`eager`}
             fill
             alt={``}
             src={image}
             draggable={false}
-            className={`object-cover`}
-            sizes={art ? "min(100vw, 864px)" : "min(50vw, 432px)"}
+            className={story ? `object-contain` : `object-cover`}
+            sizes={art ? "min(100vw, 1080px)" : "min(50vw, 540px)"}
           />
         </div>
       )}
       {spread[side] && (
         <div
-          className={`absolute inset-0 grid place-items-center text-center text-sm sm:text-base`}
+          className={
+            story
+              ? `story-lines`
+              : `absolute inset-0 grid place-items-center text-center text-sm sm:text-base`
+          }
         >
           <span
-            className={`${image ? "rounded bg-[#fff9eb]/90 px-2 py-1" : ""}`}
+            className={`${image && !story ? "rounded bg-[#fff9eb]/90 px-2 py-1" : ""}`}
           >
             {spread[side]}
           </span>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" preserveAspectRatio="none">
+  <defs>
+    <filter id="bleed" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".009 .012" numOctaves="6" seed="17" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="145" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation=".85"/>
+    </filter>
+    <linearGradient id="tea" x2=".2" y2="1">
+      <stop stop-color="#ba9254" stop-opacity=".24"/>
+      <stop offset=".5" stop-color="#946431" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#c3a278" stop-opacity=".2"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#bleed)" fill="url(#tea)" stroke="#986b37" stroke-opacity=".19" stroke-width="2">
+    <path d="M-90 -90H392Q369 32 230 61T130 177Q68 181 83 285T-90 366Z"/>
+    <path d="M-90 470Q75 570 47 695T205 791Q250 840 509 990H-90Z"/>
+    <path d="M1490 341Q1311 414 1355 568T1200 730Q1099 686 1092 803T854 990H1490Z"/>
+    <path opacity=".58" d="M1490 -90H915Q997 74 1157 56T1312 172L1490 284Z"/>
+    <path opacity=".6" d="M1490 626Q1250 671 1290 787T1117 990H1490Z"/>
+    <path opacity=".55" d="M-90 88Q83 120 29 316T-90 547Z"/>
+  </g>
+</svg>

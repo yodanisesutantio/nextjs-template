@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320">
+  <filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".21 .29" numOctaves="4" stitchTiles="stitch" result="grain"/>
+    <feDiffuseLighting in="grain" surfaceScale="3.2" diffuseConstant="1.1" lighting-color="#fffaf1">
+      <feDistantLight azimuth="225" elevation="48"/>
+    </feDiffuseLighting>
+  </filter>
+  <rect width="100%" height="100%" filter="url(#paper)"/>
+</svg>
