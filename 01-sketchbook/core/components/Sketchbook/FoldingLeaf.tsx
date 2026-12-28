@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import Image from "next/image";
 import { SPREADS, type Spread } from "@/data/spreads";
 import type { Flip } from "@/core/hooks/usePageFlip";
@@ -17,23 +18,30 @@ export function Page({
   const story = !art && image && spread[side];
   return (
     <div
-      data-story={
-        story ? (SPREADS.indexOf(spread) * 2 + (left ? 0 : 1)) % 4 : undefined
-      }
+      data-story={story ? side : undefined}
       className={`paper-sheet absolute inset-0 overflow-hidden bg-[var(--sheet)] text-stone-800 [backface-visibility:hidden] ${left ? "rounded-l-xl" : "rounded-r-xl"}`}
     >
+      {story && (
+        <>
+          <div className={`story-frame`} aria-hidden={true} />
+          {left && <h3 className={`story-title`}>{spread.title}</h3>}
+        </>
+      )}
+      <small className={`page-no ${side}`}>
+        {SPREADS.indexOf(spread) * 2 + (left ? 1 : 2)}
+      </small>
       {image && (
         <div
           className={
             story
-              ? `absolute inset-x-[7%] top-[7%] h-[57%] mix-blend-multiply`
+              ? `story-art mix-blend-multiply`
               : `absolute inset-y-0 ${left ? "left-0" : "right-0"} ${art ? "w-[200%]" : "w-full"}`
           }
         >
           <Image
             loading={`eager`}
             fill
-            alt={``}
+            alt={spread[left ? "leftAlt" : "rightAlt"] ?? spread.title}
             src={image}
             draggable={false}
             className={story ? `object-contain` : `object-cover`}
@@ -52,7 +60,9 @@ export function Page({
           <span
             className={`${image && !story ? "rounded bg-[#fff9eb]/90 px-2 py-1" : ""}`}
           >
-            {spread[side]}
+            {spread[side]
+              ?.split(/(Eleven|twelfth)/)
+              .map((word, i) => (i % 2 ? <u key={i}>{word}</u> : word))}
           </span>
         </div>
       )}
@@ -65,6 +75,28 @@ export function Page({
       />
     </div>
   );
+}
+
+// Copy each chapter face once per turn without mounting extra live forms.
+function ChapterSlice({ back, left }: { back: boolean; left: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const host = ref.current!;
+    const source = host.closest(".spread")?.querySelector(
+      `.pair[data-face="${back ? "back" : "front"}"] > section:${left ? "first" : "last"}-of-type`,
+    );
+    if (!source || !host.offsetWidth) return;
+    const copy = source.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+    host.replaceChildren(copy);
+    copy.scrollTop = source.scrollTop;
+    const selects = source.querySelectorAll("select");
+    copy.querySelectorAll("select").forEach((select, i) => {
+      select.selectedIndex = selects[i].selectedIndex;
+    });
+    return () => host.replaceChildren();
+  }, [back, left]);
+  return <div ref={ref} inert className={`chapter-slice ${left ? "left" : "right"}`} />;
 }
 
 const sections = 16;
@@ -102,6 +134,7 @@ export function FoldingLeaf({ flip }: { flip: Flip }) {
           >
             {[false, true].map((back) => {
               const left = next === back;
+              const spread = SPREADS[back ? flip.toIndex : flip.fromIndex];
               return (
                 <div
                   key={String(back)}
@@ -116,11 +149,11 @@ export function FoldingLeaf({ flip }: { flip: Flip }) {
                     className={`absolute inset-y-0 w-[50cqw]`}
                     style={{ [left ? "right" : "left"]: `${-i * step}cqw` }}
                   >
-                    <Page
-                      side={left ? "left" : "right"}
-                      spread={SPREADS[back ? flip.toIndex : flip.fromIndex]}
-                      bend={lift}
-                    />
+                    {spread ? (
+                      <Page side={left ? "left" : "right"} spread={spread} bend={lift} />
+                    ) : (
+                      <ChapterSlice back={back} left={left} />
+                    )}
                   </div>
                 </div>
               );

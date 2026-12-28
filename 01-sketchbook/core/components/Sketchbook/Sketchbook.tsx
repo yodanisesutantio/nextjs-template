@@ -1,100 +1,116 @@
 "use client";
 
-import { SITE } from "@/data/site";
-import { useBookIntro } from "@/core/hooks/useBookIntro";
+import { useRef, type ReactNode, type CSSProperties } from "react";
 import { PageTour, usePageTour } from "./PageTour";
 import { SPREADS } from "@/data/spreads";
-import { usePageFlip } from "@/core/hooks/usePageFlip";
+import { pages, type Chapter } from "@/data/chapters";
+import type { usePageFlip, Flip } from "@/core/hooks/usePageFlip";
 import { FoldingLeaf, Page } from "./FoldingLeaf";
 
-export default function Sketchbook() {
-  const { index, flip: activeFlip, grab, track, turn } = usePageFlip();
-  const { cover, phase, seed, preview, open, skip } = useBookIntro();
-  const reading = phase === "ready";
+type Props = {
+  book: ReturnType<typeof usePageFlip>;
+  preview: boolean;
+  renderChapter: (chapter: Chapter) => ReactNode;
+};
+
+export default function Sketchbook({ book, preview, renderChapter }: Props) {
+  const { index, flip: activeFlip, turn, grab, track } = book;
   const tour = usePageTour();
-  const flip =
-    preview ??
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const current = pages[index];
+  const flip: Flip | null =
     activeFlip ??
     (tour.progress > 0
       ? {
-          direction: "next" as const,
+          direction: "next",
           fromIndex: index,
-          toIndex: (index + 1) % SPREADS.length,
+          toIndex: (index + 1) % pages.length,
           progress: tour.progress,
-          mode: "dragging" as const,
+          mode: "dragging",
         }
       : null);
+  const target = pages[flip?.toIndex ?? index];
   const progress = flip?.progress ?? 0;
-  const multiple = SPREADS.length > 1;
-  const next = flip?.direction === "next";
-  const current = SPREADS[preview?.fromIndex ?? index];
-  const destination = SPREADS[flip?.toIndex ?? index];
-  const shadowOffset = (next ? 1 : -1) * Math.cos(progress * Math.PI);
-  const bend = Math.sin(progress * Math.PI);
+  const next = flip?.direction !== "prev";
+  const bend = Math.sin(Math.PI * progress);
+  const story = SPREADS[current.story];
+  const titleOnPage = story?.leftImage && story.left && !story.image && !story.spreadImage;
+  const caption = [titleOnPage ? null : story?.title, story?.location, story?.date]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div
-      data-intro={phase}
-      data-layout={seed}
-      className={`journal-book mx-auto select-none`}
-    >
+    <>
       <div
-        className={`binding relative isolate aspect-[2/1] w-full rounded-xl [container-type:inline-size] [perspective:clamp(700px,145vw,2100px)] dark:ring-1 dark:ring-stone-600`}
+        className={`spread binding journal-book`}
+        data-turn={flip?.direction}
+        style={
+          {
+            "--lift": bend,
+            "--front": (next ? -180 : 180) * progress + "deg",
+            "--back": (next ? 180 : -180) * (1 - progress) + "deg",
+          } as CSSProperties
+        }
+        onTouchStart={(e) => {
+          start.current = null;
+          if (
+            preview ||
+            e.touches.length !== 1 ||
+            (e.target as HTMLElement).closest(
+              "button,a,input,select,textarea,label,dialog,.edge,.wishes",
+            )
+          )
+            return;
+          start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }}
+        onTouchEnd={(e) => {
+          if (!start.current) return;
+          const dx = e.changedTouches[0].clientX - start.current.x;
+          const dy = e.changedTouches[0].clientY - start.current.y;
+          start.current = null;
+          if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5)
+            turn(dx > 0 ? "prev" : "next");
+        }}
       >
         <div className={`page-block`} />
-        {(["left", "right"] as const).map((side) => (
-          <div
-            key={side}
-            className={`absolute inset-y-0 w-1/2 ${side === "left" ? "left-0" : "right-0"}`}
-          >
-            <Page
-              side={side}
-              spread={
-                side === (next ? "right" : "left") ? destination : current
-              }
-            />
+        {(flip ? [index, flip.toIndex] : [index]).map((i) => {
+          const page = pages[i];
+          return (
             <div
-              className={`absolute inset-0 rounded-xl`}
-              style={{
-                background: `linear-gradient(to ${side}, #362007, transparent 85%)`,
-                opacity:
-                  bend *
-                  (0.24 + (side === "right" ? 1 : -1) * shadowOffset * 0.16),
+              key={i}
+              className={`pair`}
+              data-face={i === index ? "front" : "back"}
+              inert={preview || i !== index}
+            >
+              {page.story < 0
+                ? renderChapter(page.chapter)
+                : (["left", "right"] as const).map((side) => (
+                    <section key={side} className={`story-page`}>
+                      <Page side={side} spread={SPREADS[page.story]} />
+                    </section>
+                  ))}
+            </div>
+          );
+        })}
+        {flip && (
+          <div className={`curl`}>
+            <FoldingLeaf
+              flip={{
+                ...flip,
+                fromIndex: current.story,
+                toIndex: target.story,
               }}
             />
           </div>
-        ))}
-        <div
-          className={`absolute inset-y-0 left-1/2 w-[9%] -translate-x-1/2 bg-linear-to-r from-transparent via-stone-900 to-transparent`}
-          style={{ opacity: 0.15 + bend * 0.32 }}
-        />
-        {phase === "cover" && (
-          <div
-            className={`front-cover`}
-            aria-hidden={true}
-            ref={cover}
-            onAnimationEnd={(event) => {
-              if (event.target === event.currentTarget) open();
-            }}
-          >
-            <div className={`cloth`}>
-              <span>{SITE.collection}</span>
-            </div>
-            <div className={`inside-cover`}>
-              <Page spread={SPREADS[0]} side={`left`} />
-            </div>
-          </div>
         )}
-        {flip && <FoldingLeaf flip={flip} />}
         {!activeFlip && tour.cursor}
-        {reading &&
-          multiple &&
+        {!preview &&
           (["prev", "next"] as const).map((direction) => (
             <div
               key={direction}
               role={`group`}
               aria-label={`Drag to turn to the ${direction === "prev" ? "previous" : "next"} spread`}
-              className={`absolute inset-y-0 z-10 w-1/5 touch-none select-none cursor-grab active:cursor-grabbing ${direction === "prev" ? "left-0" : "right-0"}`}
+              className={`edge absolute inset-y-0 z-10 touch-none select-none cursor-grab active:cursor-grabbing ${direction === "prev" ? "left-0" : "right-0"}`}
               onPointerDown={(event) => grab(event, direction)}
               onPointerMove={track}
               onPointerUp={track}
@@ -102,29 +118,29 @@ export default function Sketchbook() {
               onLostPointerCapture={track}
             />
           ))}
+        {!preview && (
+          <a
+            className={`bookmark`}
+            aria-label={
+              current.chapter === "rsvp" ? "Contents" : "Jump to RSVP"
+            }
+            href={current.chapter === "rsvp" ? "#contents" : "#rsvp"}
+          />
+        )}
       </div>
-      {!reading && (
-        <button className={`skip-intro`} type={`button`} onClick={skip}>
-          Skip intro
-        </button>
+      {!preview && story && (
+        <>
+          <div className={`legend`} aria-live={`polite`} aria-atomic={true}>
+            <span className={`folio`}>
+              {String(current.story + 1).padStart(2, "0")} /{" "}
+              {String(SPREADS.length).padStart(2, "0")}
+            </span>
+            {caption && <p>{caption}</p>}
+          </div>
+          <p className={`hint`}>Drag a page edge or use ← →</p>
+        </>
       )}
-      <div
-        className={`legend`}
-        aria-live={reading ? `polite` : `off`}
-        aria-atomic={true}
-      >
-        <span className={`folio`}>
-          {String(index + 1).padStart(2, "0")} /{" "}
-          {String(SPREADS.length).padStart(2, "0")}
-        </span>
-        <p>
-          {[current.title, current.location, current.date]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-      {multiple && <p className={`hint`}>Drag a page edge or use ← →</p>}
-      {reading && multiple && (
+      {!preview && (
         <PageTour
           run={tour.run}
           flipping={!!activeFlip}
@@ -133,6 +149,6 @@ export default function Sketchbook() {
           show={tour.show}
         />
       )}
-    </div>
+    </>
   );
 }

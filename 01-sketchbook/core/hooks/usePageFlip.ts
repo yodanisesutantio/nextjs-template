@@ -8,7 +8,7 @@ import {
   useRef,
   type PointerEvent,
 } from "react";
-import { SPREADS } from "@/data/spreads";
+import { pages } from "@/data/chapters";
 
 type Direction = "next" | "prev";
 export type Flip = {
@@ -20,17 +20,20 @@ export type Flip = {
 };
 type State = { index: number; activeFlip: Flip | null; target: 0 | 1 };
 type Action =
-  | { type: "turn" | "grab"; direction: Direction }
+  | { type: "turn" | "grab"; direction: Direction; to?: number }
   | { type: "move" | "frame"; progress: number }
   | { type: "release"; progress: number; velocity: number }
+  | { type: "jump"; index: number }
   | { type: "finish" };
 
 function reduce(state: State, action: Action): State {
   const { index, activeFlip: flip } = state;
   switch (action.type) {
+    case "jump":
+      return { index: action.index, activeFlip: null, target: 1 };
     case "turn":
     case "grab": {
-      if (flip || SPREADS.length < 2) return state;
+      if (flip || pages.length < 2) return state;
       const step = action.direction === "next" ? 1 : -1;
       return {
         index,
@@ -38,7 +41,7 @@ function reduce(state: State, action: Action): State {
         activeFlip: {
           direction: action.direction,
           fromIndex: index,
-          toIndex: (index + step + SPREADS.length) % SPREADS.length,
+          toIndex: action.to ?? (index + step + pages.length) % pages.length,
           mode: action.type === "grab" ? "dragging" : "settling",
           progress: 0,
         },
@@ -74,9 +77,14 @@ type Drag = {
   lastX: number;
   lastTime: number;
   velocity: number;
+  moved: boolean;
 };
 
-export function usePageFlip() {
+export function usePageFlip(
+  enabled: boolean,
+  preview: boolean,
+  onComplete: () => void,
+) {
   const [{ index, activeFlip: flip, target }, dispatch] = useReducer(reduce, {
     index: 0,
     activeFlip: null,
@@ -87,17 +95,19 @@ export function usePageFlip() {
   const progress = flip?.progress ?? 0;
 
   useEffect(() => {
+    if (!enabled) return;
     function keydown(event: KeyboardEvent) {
       if (
         event.altKey ||
         event.metaKey ||
         event.ctrlKey ||
         event.defaultPrevented ||
+        document.querySelector("dialog[open]") ||
         (event.target instanceof HTMLElement &&
           event.target.closest("input,textarea,select,[contenteditable]"))
       )
         return;
-      if (SPREADS.length < 2) return;
+      if (pages.length < 2) return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
       if (!event.repeat)
@@ -108,25 +118,33 @@ export function usePageFlip() {
     }
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, []);
+  }, [enabled]);
 
   useLayoutEffect(() => {
     if (!settling) return;
+    function finish() {
+      dispatch({ type: "finish" });
+      if (preview && flip?.toIndex === 0) onComplete();
+    }
     const distance = target - progress;
     if (
       !distance ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      dispatch({ type: "finish" });
+      finish();
       return;
     }
     const start = performance.now();
-    const duration = 160 + 490 * Math.abs(distance);
+    // A thumb releases the middle pages faster, then slows at the end.
+    const position = index / Math.max(1, pages.length - 1);
+    const duration = preview
+      ? 215 - 90 * Math.sin(Math.PI * position) + 10 * Math.sin(index * 2)
+      : 160 + 490 * Math.abs(distance);
     let frame: number;
     function tick(now: number) {
       const t = Math.max(0, (now - start) / duration);
-      if (t >= 1) return dispatch({ type: "finish" });
-      const eased = t * t * (3 - 2 * t);
+      if (t >= 1) return finish();
+      const eased = preview ? t * (1 + 0.45 * t * (1 - t)) : t * t * (3 - 2 * t);
       dispatch({ type: "frame", progress: progress + distance * eased });
       frame = requestAnimationFrame(tick);
     }
@@ -136,7 +154,14 @@ export function usePageFlip() {
   }, [settling, target]);
 
   function grab(event: PointerEvent<HTMLDivElement>, direction: Direction) {
-    if (flip || drag.current || !event.isPrimary || event.button !== 0) return;
+    if (
+      !enabled ||
+      flip ||
+      drag.current ||
+      !event.isPrimary ||
+      event.button !== 0
+    )
+      return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: event.pointerId,
@@ -147,6 +172,7 @@ export function usePageFlip() {
       lastX: event.clientX,
       lastTime: event.timeStamp,
       velocity: 0,
+      moved: false,
     };
     dispatch({ type: "grab", direction });
   }
@@ -160,6 +186,7 @@ export function usePageFlip() {
         ? d.lastX
         : event.clientX;
     const dt = event.timeStamp - d.lastTime;
+    if (Math.abs(x - d.startX) > 5) d.moved = true;
     if (x !== d.lastX) {
       d.velocity = (d.sign * (x - d.lastX)) / Math.max(1, dt);
       d.lastX = x;
@@ -168,14 +195,22 @@ export function usePageFlip() {
     const value = Math.min(1, Math.max(0, (d.sign * (x - d.startX)) / d.width));
     if (end) {
       drag.current = null;
-      dispatch({ type: "release", progress: value, velocity: d.velocity });
+      dispatch({
+        type: "release",
+        progress: value,
+        velocity: event.type === "pointerup" && !d.moved ? 1 : d.velocity,
+      });
     } else if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
       dispatch({ type: "move", progress: value });
   }
 
-  const turn = useCallback((direction: Direction) => {
-    dispatch({ type: "turn", direction });
+  const jump = useCallback((index: number) => {
+    drag.current = null;
+    dispatch({ type: "jump", index });
+  }, []);
+  const turn = useCallback((direction: Direction, to?: number) => {
+    dispatch({ type: "turn", direction, to });
   }, []);
 
-  return { index, flip, grab, track, turn };
+  return { index, flip, grab, track, turn, jump };
 }

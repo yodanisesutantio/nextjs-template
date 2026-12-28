@@ -6,7 +6,7 @@ import { Moon, Sun, SunMoon, Heart } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
-export default function Navbar() {
+export default function Navbar({ title = SITE.name }: { title?: string }) {
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -18,10 +18,10 @@ export default function Navbar() {
     <header className={`masthead`}>
       <span className={`place`}>
         <Heart size={15} />
-        {SITE.collection}
+        {title === SITE.name ? SITE.collection : title}
       </span>
-      <h1 aria-label={SITE.name}>
-        {SITE.name === "Sketchbook" ? (
+      <h1 aria-label={title}>
+        {title === "Sketchbook" ? (
           <svg
             className={`signature`}
             aria-hidden={true}
@@ -38,7 +38,7 @@ export default function Navbar() {
             />
           </svg>
         ) : (
-          <span className={`written-name`}>{SITE.name}</span>
+          <span className={`written-name`}>{title}</span>
         )}
         <svg aria-hidden={true} viewBox={`0 0 200 12`}>
           <path

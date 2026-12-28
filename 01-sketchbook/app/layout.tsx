@@ -1,12 +1,6 @@
-import { SITE } from "@/data/site";
+import { SITE, wedding } from "@/data/site";
 import type { Metadata } from "next";
-import {
-  Geist,
-  Geist_Mono,
-  Jua,
-  Google_Sans,
-  Indie_Flower,
-} from "next/font/google";
+import { Geist, Geist_Mono, Indie_Flower } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "next-themes";
 
@@ -20,17 +14,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const jua = Jua({
-  variable: "--font-jua",
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const googleSans = Google_Sans({
-  variable: "--font-google-sans",
-  subsets: ["latin"],
-});
-
 const indieFlower = Indie_Flower({
   variable: "--font-indie-flower",
   subsets: ["latin"],
@@ -38,7 +21,13 @@ const indieFlower = Indie_Flower({
 });
 
 export const metadata: Metadata = {
-  title: SITE.name,
+  title: wedding.names + " · Wedding Invitation",
+  openGraph: {
+    title: wedding.names + " · Wedding Invitation",
+    description: SITE.description,
+    images: ["/images/invitation.jpg"],
+  },
+  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
   description: SITE.description,
 };
 
@@ -46,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={`en`}
-      className={`${geistSans.variable} ${geistMono.variable} ${jua.variable} ${googleSans.variable} ${indieFlower.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${indieFlower.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className={`min-h-full flex flex-col`}>

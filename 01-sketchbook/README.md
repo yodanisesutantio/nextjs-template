@@ -1,10 +1,16 @@
 # Sketchbook
 
-Run `npm ci` and `npm run dev` from this directory, then open [localhost:3000](http://localhost:3000). Run `npm run build` to create a production build.
+Use Node 24 with a persistent writable disk. Run `npm ci --legacy-peer-deps` and `npm run dev` here. Open [the invitation](http://localhost:3000/?to=Family%20and%20Friends). Use `npm run build` followed by `npm start` for production.
 
-## Personalize the site
+## Personalize the invitation
 
-Edit `data/site.ts`. The collection name appears beside the heart. The name appears in the header and browser tab. The description supplies the page metadata. Enter a full Instagram URL and a plain email address to show footer links. Empty strings hide them.
+Edit `SITE` and `wedding` in `data/site.ts`. The portraits, parents, venues, date and gift identifiers are examples. Replace them and check every destination before sharing. Use an ISO date, local 24-hour times, and a matching time zone, offset and abbreviation. The countdown uses the first event. Keep at least one event.
+
+- Set `SITE_URL` to the public origin before building. Replace `public/images/invitation.jpg` with a 1200 × 630 preview when changing names or date.
+- Gallery entries pair the basename of a WebP in `public/images/` with a caption. Empty the gallery or gifts array to omit that chapter.
+- Use an empty music path to omit audio. The automatic preview is silent. Choosing Open Invitation starts the waltz unless muted. The music button controls playback after opening.
+- Personalize a link with `?to=Clara%20and%20Family`. Append `#event` or `#rsvp` for direct access. Names in links are visible in browser history. They do not authenticate guests.
+- Enter Instagram and email values for links on the closing page.
 
 ## Add a spread
 
@@ -27,10 +33,20 @@ Only `title` is required. The handwritten caption shows the title, location and 
 - For separate square illustrations, use `leftImage` and `rightImage` and omit the full spread image. Pair each image with two or three short lines in `left` or `right`. Use `\n` for line breaks. White backgrounds blend into the paper.
 - Without an illustration, text is centered. Delete the sample text fields for artwork without labels.
 
-## Preview
+## Navigation
 
-Select the bottom-right ? for a drag demonstration, then choose Next for a keyboard demo. Only the simulated keys fade after the return flip. Choose Replay to repeat either demonstration or Done to close the tour. Reduced motion skips the animations and hides Replay. Use the left and right arrow keys or drag either outer edge. Try the theme button and a narrow viewport before publishing. With a single spread, navigation is disabled.
+On a visit without a chapter link the closed book opens automatically, previews all enabled chapters and the four story spreads, and rests on Contents. Open Invitation skips the preview. During the preview, choose Skip intro, press Escape or choose a chapter. Reduced motion and direct chapter links bypass the preview.
 
-## Opening sequence
+Turn pages across chapters by tapping or dragging the book edges, swiping horizontally, using the arrow keys, or choosing the previous and next links. The ribbon jumps to RSVP. On mobile, each spread stacks its two sheets vertically.
 
-The cover opens and previews each spread before returning to the first. Select Skip intro, press Escape or use either arrow key to start reading immediately. Reduced motion bypasses the sequence. The default Sketchbook title uses a hand-drawn SVG. Custom names use a left-to-right ink reveal. Illustrated story pages vary their text placement on each visit and keep it consistent while turning.
+## Replies and moderation
+
+The API stores data in `.invitation/guests.sqlite`. Set `RSVP_DIR` to a private persistent directory outside the public tree for hosting. Use a single Node server with backups or replace `app/api/rsvp/route.ts` with shared storage before running multiple instances or using ephemeral hosting. Only names, public wishes, record IDs and timestamps are returned by the public endpoint. Attendance, party size and song choices remain private.
+
+On the server, with the same `RSVP_DIR` as the app, run these commands after the first guestbook visit.
+
+- `node scripts/replies.mjs list` displays private replies.
+- `node scripts/replies.mjs hide 12` hides the wish with ID 12 while keeping its RSVP.
+- `node scripts/replies.mjs show 12` restores it.
+
+Anyone with the link can submit. A hidden field and a short duplicate check discourage basic spam. Add host-level rate limiting for public campaigns.

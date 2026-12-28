@@ -61,6 +61,7 @@ body {
 }
 
 .journal {
+  position: relative;
   isolation: isolate;
   --weathering: 0.55;
   --accent: #a34229;
@@ -80,7 +81,7 @@ body {
 }
 .journal::after {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
@@ -92,7 +93,7 @@ body {
 }
 .journal::before {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0.17;
@@ -269,7 +270,7 @@ body {
   white-space: pre-line;
   text-align: center;
   font:
-    clamp(12px, 2.05cqw, 22px) / 1.26 Georgia,
+    clamp(15px, 1.6cqw, 16px) / 1.48 Georgia,
     serif;
   color: #493326;
 }
@@ -296,7 +297,7 @@ body {
   position: relative;
 }
 .paper-sheet::before,
-.cloth::before {
+.cover-board::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -304,82 +305,6 @@ body {
   background-image: url("/images/paper-grain.svg");
   opacity: var(--grain-opacity);
   pointer-events: none;
-}
-.skip-intro {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  translate: -50%;
-  padding: 0.4em 1em;
-  font-size: 19px;
-}
-.front-cover {
-  position: absolute;
-  inset: 0 0 0 50%;
-  transform-origin: left;
-  transform-style: preserve-3d;
-}
-.cloth,
-.inside-cover {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-}
-.inside-cover {
-  transform: rotateY(180deg) translateZ(2px);
-}
-.inside-cover::before {
-  content: "";
-  position: absolute;
-  inset: -5px 0 -14px -9px;
-  border-radius: 18px 0 0 18px;
-  background: var(--sheet);
-  box-shadow:
-    inset 0 0 0 1px #82654236,
-    0 8px 18px #29160640;
-}
-.inside-cover > div {
-  box-shadow:
-    -2px 2px var(--sheet),
-    -3px 4px #baa782,
-    -4px 8px var(--sheet);
-}
-.inside-cover::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 12px 0 0 12px;
-  background: linear-gradient(to left, #27170355, transparent 24%);
-}
-.front-cover::after {
-  content: "";
-  position: absolute;
-  left: calc(100% + 7px);
-  top: 10px;
-  bottom: 2px;
-  width: 4px;
-  transform: rotateY(90deg);
-  background: #cebea4;
-}
-.cloth {
-  transform: translateZ(2px);
-  inset: -5px -9px -14px 0;
-  border-radius: 4px 16px 16px 4px;
-  background:
-    linear-gradient(
-      90deg,
-      #6a51262b,
-      transparent 4%,
-      #6a512620 5%,
-      transparent 6%
-    ),
-    var(--sheet);
-  display: grid;
-  place-items: center;
-  color: #60432e;
-  font-size: 6cqw;
-  outline: 1px solid #a8855b61;
-  outline-offset: -14px;
 }
 @keyframes ink {
   from {
@@ -395,41 +320,6 @@ body {
   }
   to {
     clip-path: inset(0);
-  }
-}
-@keyframes open-cover {
-  from {
-    transform: rotateY(0);
-  }
-  to {
-    transform: rotateY(-180deg);
-  }
-}
-@keyframes center-book {
-  from {
-    transform: perspective(1500px) translateX(-25%) rotateX(13deg)
-      rotateZ(-4deg);
-  }
-  45% {
-    transform: perspective(1500px) translateX(-17%) rotateX(18deg)
-      rotateZ(-2deg);
-  }
-  to {
-    transform: perspective(1500px) translateX(0) rotateX(0) rotateZ(0);
-  }
-}
-@keyframes cover-shadow {
-  from {
-    transform: scaleX(1);
-    opacity: 0.85;
-  }
-  60% {
-    transform: scaleX(0.38);
-    opacity: 0.6;
-  }
-  to {
-    transform: scaleX(0.12);
-    opacity: 0.25;
   }
 }
 @keyframes expose {
@@ -450,114 +340,5 @@ body {
   }
   .masthead h1 svg:last-child {
     animation: write 0.4s 1.45s both;
-  }
-  [data-intro="cover"] .binding {
-    --opening: 1.45s cubic-bezier(0.42, 0, 0.3, 1) 1.25s both;
-    transform-origin: 75% center;
-    animation: center-book var(--opening);
-    box-shadow: none;
-  }
-  /* The right board stays under the book while the left board travels. */
-  [data-intro="cover"] .binding::before,
-  [data-intro="cover"] .page-block {
-    left: 50%;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-  }
-  [data-intro="cover"] .binding::before {
-    box-shadow:
-      inset 0 0 0 1px #82654236,
-      0 18px 30px #29160650;
-  }
-  [data-intro="cover"] .binding > .left-0,
-  [data-intro="cover"] .binding > .left-1\/2 {
-    visibility: hidden;
-  }
-  .front-cover {
-    animation: open-cover var(--opening);
-  }
-  [data-intro="cover"] .binding > .right-0::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 0 12px 12px 0;
-    background: linear-gradient(to right, #24160999, transparent);
-    transform-origin: left;
-    animation: cover-shadow var(--opening);
-  }
-  .journal-book:not([data-intro="ready"]) :is(.legend, .hint) {
-    visibility: hidden;
-  }
-  [data-intro="ready"] :is(.legend, .hint) {
-    animation: expose 0.45s both;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .front-cover,
-  .paper-sheet::before,
-  .cloth::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background-image: url("/images/paper-grain.svg");
-    opacity: var(--grain-opacity);
-    pointer-events: none;
-  }
-  .skip-intro {
-    display: none;
-  }
-}
-
-/* Keep the selected composition identical on both sides of a moving strip. */
-:is(
-  [data-layout="0"] [data-story="0"],
-  [data-layout="1"] [data-story="1"],
-  [data-layout="2"] [data-story="2"],
-  [data-layout="3"] [data-story="3"]
-) {
-  .story-lines {
-    inset: 5% 8% 64%;
-    text-align: left;
-    justify-items: start;
-  }
-  .mix-blend-multiply {
-    top: 37%;
-    left: 15%;
-  }
-}
-:is(
-  [data-layout="0"] [data-story="2"],
-  [data-layout="1"] [data-story="3"],
-  [data-layout="2"] [data-story="0"],
-  [data-layout="3"] [data-story="1"]
-) {
-  .story-lines {
-    inset: 5% 9% 64%;
-    text-align: right;
-    justify-items: end;
-  }
-  .mix-blend-multiply {
-    top: 37%;
-    right: 15%;
-  }
-}
-@media (min-width: 800px) {
-  :is(
-    [data-layout="0"] [data-story="3"],
-    [data-layout="1"] [data-story="0"],
-    [data-layout="2"] [data-story="1"],
-    [data-layout="3"] [data-story="2"]
-  ) {
-    .story-lines {
-      inset: 12% 4% 12% 49%;
-      font-size: max(12px, 1.65cqw);
-      text-align: left;
-    }
-    .mix-blend-multiply {
-      left: 2%;
-      right: 52%;
-      top: 21%;
-    }
   }
 }
