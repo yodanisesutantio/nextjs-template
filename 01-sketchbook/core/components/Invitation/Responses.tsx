@@ -1,15 +1,42 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { wedding as w } from "@/data/site";
+import { sampleWishes } from "@/data/sampleWishes";
+
 type Wish = { id: number; name: string; message: string; created: number };
 export default function Responses({ guest }: { guest: string }) {
   const [attendance, setAttendance] = useState("Yes");
   const [status, setStatus] = useState("");
   const [wishes, setWishes] = useState<Wish[]>([]);
+  const preview = useRef(false);
   const [page, setPage] = useState(0);
   const [refresh, update] = useState(0);
   const [failed, fail] = useState(false);
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState<boolean | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
+    const marker = end.current;
+    if (!more || !marker || failed) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      setMore(null);
+      setPage((i) => i + 1);
+    }, { root: marker.parentElement, rootMargin: "0px 0px 80px" });
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, [more, failed]);
+
+  useEffect(() => {
+    if (page > 0 && preview.current) {
+      const timer = window.setTimeout(() => {
+        const count = (page + 1) * 4;
+        setWishes(sampleWishes.slice(0, count));
+        setMore(count < sampleWishes.length);
+      }, 1500);
+      return () => window.clearTimeout(timer);
+    }
+
     const controller = new AbortController();
     fetch("/api/rsvp?offset=" + page * 4, { signal: controller.signal })
       .then((r) => {
@@ -17,6 +44,11 @@ export default function Responses({ guest }: { guest: string }) {
         return r.json();
       })
       .then((items: Wish[]) => {
+        // Preview an empty guestbook locally until the first real wish arrives.
+        if (page === 0) {
+          preview.current = process.env.NODE_ENV === "development" && !items.length;
+        }
+        if (preview.current) items = sampleWishes;
         setWishes((old) => [...(page ? old : []), ...items.slice(0, 4)]);
         setMore(items.length > 4);
         fail(false);
@@ -42,6 +74,7 @@ export default function Responses({ guest }: { guest: string }) {
       });
       if (!res.ok) throw Error();
       setStatus("Thank you! Your reply has been saved.");
+      setMore(null);
       setPage(0);
       update((i) => i + 1);
     } catch {
@@ -115,7 +148,7 @@ export default function Responses({ guest }: { guest: string }) {
       <section className={`response-page`}>
         <h2>Send Wishes ♡</h2>
         <em>Leave a little love for {w.names}</em>
-        <div className={`wishes`}>
+        <div className={`wishes`} hidden={!wishes.length && !failed && !more}>
           {wishes.map((item) => (
             <article key={item.id}>
               <b>{item.name[0]}</b>
@@ -130,22 +163,16 @@ export default function Responses({ guest }: { guest: string }) {
             <button onClick={() => update((i) => i + 1)}>
               Couldn’t load wishes. Retry
             </button>
-          ) : more ? (
-            <button
-              onClick={() => {
-                setMore(false);
-                setPage((i) => i + 1);
-              }}
-            >
-              Load more
-            </button>
-          ) : (
-            !wishes.length && (
-              <p>
-                Our guestbook is open. Write the first wish with your reply.
-              </p>
-            )
-          )}
+          ) : wishes.length ? (
+            <div ref={end} className={`wishes-end`} role={`status`}>
+              {more === false ? "You’re all caught up" : more === null ? (
+                <>
+                  <span className={`wish-spinner`} aria-hidden={true} />
+                  Loading wishes…
+                </>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         {w.gifts.length > 0 && (
           <a className={`letter gift-link`} href={`#gift`}>
