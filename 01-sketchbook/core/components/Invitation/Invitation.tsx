@@ -70,9 +70,6 @@ function Events({ part }: { part: number }) {
                 <CalendarPlus />
                 {text("Add to Calendar")}
               </a>
-              <a href={ics} download={`event.ics`}>
-                .ics
-              </a>
             </div>
           </section>
         );
