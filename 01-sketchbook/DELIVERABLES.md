@@ -75,4 +75,4 @@ With Node.js 24, test a clean install from the actual archive in a temporary dir
 )
 ```
 
-Open [the local preview](http://localhost:3100/?to=Sam%20%26%20Alex). Check both languages, mobile and desktop navigation, illustrations, music, calendar links, demo RSVP and ticket download. Stop the preview with Ctrl+C. Send the verified ZIP.
+Open [the local preview](http://localhost:3100/?to=Sam%20%26%20Alex). Check both languages, mobile and desktop navigation, illustrations, music, calendar links, RSVP and ticket download using synthetic guest details in this temporary copy. Stop the preview with Ctrl+C. Send the verified ZIP.

@@ -1,14 +1,14 @@
 import { sampleWishes } from "@/data/sampleWishes";
 export type Wish = (typeof sampleWishes)[number];
-const endpoint = process.env.NEXT_PUBLIC_RSVP_ENDPOINT?.trim();
-export const demo = !endpoint;
-const samples = [...sampleWishes];
+const endpoint = "/api/rsvp";
+export const demo = process.env.NEXT_PUBLIC_RSVP_DEMO === "true";
+const samples = demo ? [...sampleWishes] : [];
 let last = 0;
 export async function wishes(
   offset: number,
   signal: AbortSignal,
 ): Promise<Wish[]> {
-  if (!endpoint) {
+  if (demo) {
     if (offset)
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(resolve, 1500);
@@ -41,7 +41,7 @@ export async function submit(body: Record<string, unknown>) {
     Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
       n.toString(16).padStart(2, "0"),
     ).join("");
-  if (!endpoint) {
+  if (demo) {
     if (message)
       samples.unshift({ id: Date.now(), name, message, created: Date.now() });
     return id;
@@ -51,6 +51,6 @@ export async function submit(body: Record<string, unknown>) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, name, guestId: id }),
   });
-  if (!res.ok) throw Error();
+  if (!res.ok || (await res.json()).ok !== true) throw Error();
   return id;
 }

@@ -1,6 +1,6 @@
 # Sketchbook wedding invitation
 
-Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. Open [the invitation](http://localhost:3000/?to=Sam%20%26%20Alex). The shipped example is a demo. It stores no replies on a server by default.
+Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. Open [the invitation](http://localhost:3000/?to=Sam%20%26%20Alex). The Next.js app serves both the invitation and its RSVP API. Submissions are saved by default, even during local development.
 
 ## Personalize
 
@@ -42,19 +42,27 @@ Example spread to add inside wedding.story
 | music/waltz.mp3 | Optional licensed MP3, 96–128 kbps, ideally under 2 MB |
 | audio/greeting.mp3 | Optional recording. Add this file and set voiceNote to /audio/greeting.mp3 |
 
-## RSVP choices
+## Receive RSVPs
 
-Set environment variables before building. Restart development after changes. NEXT_PUBLIC values are visible in browsers. Never put a key, password or private URL in them.
+The form posts to `/api/rsvp` on the same Next.js server. No endpoint configuration is needed. The first guestbook read or accepted submission creates `.invitation/guests.sqlite`. A public wish displays the guest’s name, message and date. Attendance, party size and song requests stay private. The server also saves replies without a wish.
 
-- Leave `NEXT_PUBLIC_RSVP_ENDPOINT` unset for demo mode. Twenty sample wishes load four at a time. Additional batches simulate 1.5 seconds of latency. A new demo wish stays in the current browser page until refresh.
-- Set `NEXT_PUBLIC_RSVP_ENDPOINT=/api/rsvp` for the bundled Node SQLite route. Use a single persistent writable volume. Set `RSVP_DIR` to a private absolute directory outside public. The default is .invitation. Back up guests.sqlite. On the server run `node scripts/replies.mjs list`, `node scripts/replies.mjs hide 12` or `node scripts/replies.mjs show 12` with the same RSVP_DIR. Guest names and public messages are displayed to visitors. Keep the other fields private.
-- Or supply your own public HTTPS endpoint. Allow the invitation origin if cross-origin. GET with offset returns up to five newest-first records, using the fifth to detect more. Each record contains numeric id, name, message and created in Unix milliseconds. POST accepts JSON containing name, attendance (Yes, No or Unsure), guests, song, message, website (empty honeypot) and guestId. Return HTTP 2xx on success. Enforce the deadline, field limits, honeypot, throttling and moderation server-side. The bundled service has basic validation and a 15-second per-name throttle. Add infrastructure-level abuse protection for public launches.
+Run these commands on the host from the project directory. Replace 12 with the reply ID.
+
+```sh
+node scripts/replies.mjs list
+node scripts/replies.mjs hide 12
+node scripts/replies.mjs show 12
+```
+
+For a VPS, set `RSVP_DIR` to a private, persistent directory outside the deployment folder, such as `/srv/weddings/clara-leo`. Give the app write access. Export the same variable in the terminal running the commands above. Use a separate directory for each wedding and back up the database. The route has basic validation and a 15-second per-name throttle. Add infrastructure-level abuse protection for public launches.
+
+For a preview without writes, set `NEXT_PUBLIC_RSVP_DEMO=true` in `.env.local`. This disables the API and displays twenty sample wishes with simulated loading. Remove the setting to resume saving. Restart development or rebuild production after changing modes. The former `NEXT_PUBLIC_RSVP_ENDPOINT` setting is ignored.
 
 An affirmative reply unlocks a downloadable PNG bookmark. The QR contains a random identifier. It is a keepsake with no check-in validation.
 
 ## Deploy and check
 
-Set SITE_URL to the public HTTPS origin. Run `npm run lint`, `npm run build` and `npm start`. Deploy on a Node host. For ephemeral hosting use an external RSVP service. Keep the SQLite directory, .env files, local builds and guest records out of source packages.
+Set SITE_URL to the public HTTPS origin. Run `npm run lint`, `npm run build` and `npm start`. Deploy one Next.js server with a persistent disk. Ephemeral storage can lose replies. Keep the SQLite directory, .env files, local builds and guest records out of source packages.
 
 - **How do I invite one family?** Use `/?to=Sam%20%26%20Alex#event`. A direct link shows the cover first, then opens the chosen chapter. URL names are public and capped at 140 characters. They do not authenticate anyone.
 - **Why is the preview silent?** The automatic page tour is silent. Tapping Open Invitation starts music unless muted. Use the music control to change playback.

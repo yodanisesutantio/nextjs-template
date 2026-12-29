@@ -3,6 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { wedding } from "@/data/site";
 
+const demo = process.env.NEXT_PUBLIC_RSVP_DEMO === "true";
+
 function database() {
   const dir = process.env.RSVP_DIR || ".invitation";
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -13,8 +15,7 @@ function database() {
   return db;
 }
 export async function GET(request: Request) {
-  if (process.env.NEXT_PUBLIC_RSVP_ENDPOINT !== "/api/rsvp")
-    return new Response(null, { status: 404 });
+  if (demo) return new Response(null, { status: 404 });
   const offset = Math.max(
     0,
     parseInt(new URL(request.url).searchParams.get("offset") || "0") || 0,
@@ -34,8 +35,7 @@ export async function GET(request: Request) {
   }
 }
 export async function POST(req: Request) {
-  if (process.env.NEXT_PUBLIC_RSVP_ENDPOINT !== "/api/rsvp")
-    return new Response(null, { status: 404 });
+  if (demo) return new Response(null, { status: 404 });
   if (
     !req.headers.get("content-type")?.includes("application/json") ||
     Number(req.headers.get("content-length")) > 8192
