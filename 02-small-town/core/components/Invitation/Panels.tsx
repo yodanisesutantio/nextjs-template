@@ -53,7 +53,7 @@ function EventPanel() {
           </div>
         ))}
       {w.events.map((e, i) => {
-        const { map, calendar, ics } = details(e);
+        const { map, calendar } = details(e);
         return (
           <article key={i}>
             <small>{copy(e.label || "")}</small>
@@ -75,10 +75,6 @@ function EventPanel() {
               <a href={calendar} target={`_blank`} rel={`noreferrer`}>
                 <CalendarDays />
                 Google Calendar
-              </a>
-              <a download={`wedding-${i + 1}.ics`} href={ics}>
-                <Download />
-                ICS
               </a>
             </div>
           </article>

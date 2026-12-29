@@ -1,3 +1,4 @@
+import type { Detailed } from "./detail";
 import * as T from "three";
 import { SITE, world } from "@/data/site";
 import { places, stops, type Place, title } from "@/data/chapters";
@@ -10,8 +11,7 @@ export const accent =
       string
     >
   )[SITE.theme || "terracotta"] || "#cd5736";
-const autumn = world.season === "autumn",
-  dusk = world.timeOfDay === "dusk";
+const autumn = world.season === "autumn";
 const cream = "#fff1cd",
   wood = "#915332",
   green = "#71943e",
@@ -22,10 +22,29 @@ export function scenery(
   scene: T.Scene,
   roads: ReturnType<typeof streets>,
   anisotropy: number,
+  kit?: Detailed,
 ) {
+  const extraScenery = !!kit;
+  const surfaces = kit?.library(anisotropy);
   let seed = 32;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const clock = { value: 0 };
+  if (surfaces)
+    roads.height = (x, z) => {
+      const edge = 5.5 - Math.max(Math.abs(x), Math.abs(z));
+      if (edge >= 0)
+        return (
+          0.024 *
+          Math.min(1, edge * 6) *
+          surfaces.height("cobble", x / 11 + 0.5, 0.5 - z / 11)
+        );
+      return (
+        Math.max(Math.abs(x) - 11, Math.abs(z) - 14, 0) *
+        (0.45 + 0.12 * Math.cos(x * 1.2) * Math.sin(z))
+      );
+    };
+  const life =
+    kit && surfaces ? kit.life(scene, surfaces, clock, kit.params) : undefined;
   function surface(kind: string, n: number) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 256;
@@ -102,19 +121,39 @@ export function scenery(
         "#include <begin_vertex>\ntransformed.x+=0.035*sin(time*1.7+instanceMatrix[3].x)*position.y;",
       );
   };
-  const plaster = surface("wall", 0),
-    shingle = surface("tile", 8),
-    timber = surface("wood", 0);
+  if (kit) {
+    leaves.side = T.DoubleSide;
+    const sway = leaves.onBeforeCompile;
+    leaves.onBeforeCompile = (s, renderer) => {
+      sway(s, renderer);
+      s.fragmentShader = s.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        "outgoingLight+=diffuseColor.rgb*.18*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);\n#include <opaque_fragment>",
+      );
+    };
+  }
+  const plaster = surfaces?.wall ?? surface("wall", 0),
+    shingle = surfaces?.tile ?? surface("tile", 8),
+    timber = surfaces?.wood ?? surface("wood", 0);
   const glow = new T.MeshStandardMaterial({
+    roughness: kit ? 0.28 : 1,
     emissive: 0xffbd56,
-    emissiveIntensity: dusk ? 2 : 0.22,
+    emissiveIntensity: 0.22,
   });
   // Cut a sight line through scenery when the camera crosses a roof or tree.
   const guestView = { value: new T.Vector3() };
-  for (const material of [matte, plaster, timber, leaves, shingle, glow]) {
+  for (const material of [
+    matte,
+    plaster,
+    timber,
+    leaves,
+    shingle,
+    glow,
+    ...(surfaces ? [surfaces.stone, surfaces.brick, surfaces.cloth] : []),
+  ]) {
     const prepare = material.onBeforeCompile.bind(material);
     material.customProgramCacheKey = () =>
-      material === leaves ? "wind" : "fixed";
+      material === leaves ? "wind" : material.name || "fixed";
     material.onBeforeCompile = (shader, renderer) => {
       prepare(shader, renderer);
       shader.uniforms.guestView = guestView;
@@ -134,6 +173,11 @@ export function scenery(
     round = new T.DodecahedronGeometry(0.5, 0),
     pole = new T.CylinderGeometry(0.5, 0.5, 1, 16),
     cone = new T.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4);
+  const wall = kit?.beveled(true) ?? cube,
+    trim = kit?.beveled() ?? cube;
+  if (surfaces)
+    for (const mat of [plaster, surfaces.stone, surfaces.brick])
+      mat.vertexColors = true;
   // Batch fixed props by geometry and material, including their individual tints.
   const batches = new Map<
     string,
@@ -155,6 +199,7 @@ export function scenery(
     material: T.Material = matte,
     angle = 0,
   ) {
+    if (surfaces && geometry === cube && material === plaster) geometry = trim;
     const key = geometry.uuid + material.uuid;
     if (!batches.has(key)) batches.set(key, { geometry, material, items: [] });
     const matrix = new T.Matrix4()
@@ -163,23 +208,36 @@ export function scenery(
       .setPosition(x, y, z);
     batches.get(key)!.items.push({ matrix, color: new T.Color(color) });
   }
-  const grass = surface("grass", 0),
-    stone = surface("stone", 12);
-  put(autumn ? "#dac26b" : "#a5bd59", 0, -0.15, 0, 32, 0.28, 34, cube, grass);
+  const grass = surfaces?.grass ?? surface("grass", 0),
+    stone = surfaces?.dirt ?? surface("stone", 12);
+  if (!kit)
+    put(autumn ? "#dac26b" : "#a5bd59", 0, -0.15, 0, 32, 0.28, 34, cube, grass);
   put("#ffe1af", 0, -0.094, 0, 4, 0.2, 27, cube, stone);
   for (const z of [-3, 5, 12])
     put("#ffe1af", 0, -0.09, z, 18, 0.2, 3.2, cube, stone);
   for (const s of [-1, 1])
     put("#ffe1af", 7 * s, -0.088, 0, 3, 0.2, 11, cube, stone);
-  const plazaMaterial = stone.clone();
-  plazaMaterial.displacementMap = stone.map;
+  const plazaMaterial = surfaces?.cobble ?? stone.clone();
+  if (!kit) plazaMaterial.displacementMap = stone.map;
   const detailed = new T.PlaneGeometry(11, 11, 144, 144).rotateX(-Math.PI / 2),
     flat = new T.PlaneGeometry(11, 11).rotateX(-Math.PI / 2);
+  if (surfaces) {
+    plazaMaterial.color.set("#ffe3ba");
+    const { position } = detailed.attributes;
+    for (let i = 0; i < position.count; i++)
+      position.setY(i, roads.height(position.getX(i), position.getZ(i)));
+    detailed.computeVertexNormals();
+  }
   const plaza = new T.Mesh(detailed, plazaMaterial);
   plaza.position.y = 0.018;
   plaza.receiveShadow = true;
   scene.add(plaza);
-  const terrain = new T.PlaneGeometry(48, 48, 64, 64).rotateX(-Math.PI / 2);
+  const terrain = new T.PlaneGeometry(
+    48,
+    48,
+    kit ? 128 : 64,
+    kit ? 128 : 64,
+  ).rotateX(-Math.PI / 2);
   const vertices = terrain.attributes.position;
   for (let i = 0; i < vertices.count; i++) {
     const edge = Math.max(
@@ -187,13 +245,46 @@ export function scenery(
       Math.abs(vertices.getZ(i)) - 14,
       0,
     );
-    vertices.setY(i, edge * (0.35 + rand() * 0.22) - 0.1);
+    vertices.setY(
+      i,
+      kit
+        ? (edge ? roads.height(vertices.getX(i), vertices.getZ(i)) : 0) - 0.015
+        : edge * (0.35 + rand() * 0.22) - 0.1,
+    );
+  }
+  if (kit) {
+    const tint = new T.BufferAttribute(new Float32Array(vertices.count * 3), 3);
+    for (let i = 0; i < vertices.count; i++) {
+      const x = Math.abs(vertices.getX(i)),
+        z = vertices.getZ(i);
+      const verge = Math.min(
+        Math.abs(x - 2),
+        Math.abs(z - 6.6),
+        Math.abs(z + 4.6),
+      );
+      const light = 0.92 + 0.08 * Math.cos(x * 2 + z) + 0.04 * Math.sin(z * 4);
+      tint.setXYZ(
+        i,
+        light,
+        light * (0.77 + 0.23 * Math.min(1, verge * 2)),
+        light * 0.88,
+      );
+    }
+    terrain.setAttribute("color", tint);
+    grass.vertexColors = true;
   }
   terrain.computeVertexNormals();
-  const hills = new T.Mesh(terrain, grass.clone());
+  const hills = new T.Mesh(terrain, kit ? grass : grass.clone());
   hills.material.color.set(autumn ? "#c9ac66" : "#9fb95d");
+  hills.receiveShadow = !!kit;
   scene.add(hills);
+  const garden = kit?.garden(scene, clock, autumn, guestView);
   function flowers(x: number, z: number, y = 0) {
+    if (garden) {
+      garden.hedge(x, y + 0.22, z, 1.35, 0.5, 0.67, true);
+      put("#436631", x, y + 0.2, z, 1.12, 0.43, 0.55, round, leaves);
+      return;
+    }
     put(green, x, y + 0.22, z, 1.35, 0.5, 0.67, round, leaves);
     for (let i = 0; i < 9; i++)
       put(
@@ -210,6 +301,11 @@ export function scenery(
   }
   function tree(x: number, z: number) {
     roads.block(x, z, 0.4);
+    life?.contact(x, z, 2.1, 1.6);
+    if (garden) {
+      garden.tree(x, z);
+      return;
+    }
     put(wood, x, 1, z, 0.38, 2, 0.38, pole, timber);
     const palette = autumn
       ? ["#e78034", "#db512b", "#ffa83c"]
@@ -232,6 +328,8 @@ export function scenery(
     for (const s of [-1, 1]) {
       tree(s * 13, i * 2.4);
       if (s < 0 || Math.abs(i) >= 5) tree(i * 2, s * 15);
+      garden?.hedge(s * 12, 0.44, i * 2.3, 1.5, 1.5, 3.5);
+      garden?.hedge(i * 2, 0.44, s === 1 ? 14 : -12, 3.5, 1.5, 1.5);
       put(green, s * 12, 0.44, i * 2.3, 1.5, 1.5, 3.5, round, leaves);
       put(green, i * 2, 0.44, s === 1 ? 14 : -12, 3.5, 1.5, 1.5, round, leaves);
       put("#aac16b", s * 19, 0, i * 4, 13, 6 + rand() * 9, 12, round);
@@ -294,17 +392,29 @@ export function scenery(
       4.45,
       2.85,
       3,
-      cube,
-      plaster,
+      wall,
+      church && surfaces ? surfaces.stone : plaster,
     );
-    put(cream, x, 2.8, z, 4.6, 0.22, 3.18);
+    put(cream, x, 2.8, z, 4.6, 0.22, 3.18, trim);
+    if (kit) put(roof, x, 4.59, z, 0.28, 0.18, 0.26, trim);
     put(roof, x, 3.68, z, 5, 1.85, 3.8, cone, shingle);
-    put(wood, x, 1, z + 1.53, 1.15, 2, 0.14, cube, timber);
-    put(gold, x + 0.37, 0.93, z + 1.67, 0.13, 0.13, 0.13, round);
+    put(wood, x, 1, z + 1.53, 1.15, 2, 0.14, trim, timber);
+    if (!kit || !church)
+      put(gold, x + 0.37, 0.93, z + 1.67, 0.13, 0.13, 0.13, round);
     for (const s of [-1, 1]) {
       const a = x + 1.47 * s;
       put(wood, a, 1.48, z + 1.54, 1, 1.28, 0.16);
-      put("#91b6ad", a, 1.48, z + 1.64, 0.84, 1.12, 0.07, cube, glow);
+      put(
+        kit ? ["#9ac6bd", "#abb9d1", "#efae90"][i % 3] : "#91b6ad",
+        a,
+        1.48,
+        z + 1.64,
+        0.84,
+        1.12,
+        0.07,
+        cube,
+        glow,
+      );
       put(cream, a, 1.48, z + 1.7, 0.07, 1.13, 0.06);
       put(cream, a, 1.48, z + 1.7, 0.84, 0.07, 0.06);
       put(wood, a, 0.75, z + 1.72, 1.16, 0.29, 0.46, cube, timber);
@@ -312,13 +422,24 @@ export function scenery(
       if (p.id === "story") flowers(a, z + 2.3);
     }
     if (church) {
-      put(cream, x, 4.12, z, 1.6, 2.7, 1.58, cube, plaster);
+      put(cream, x, 4.12, z, 1.6, 2.7, 1.58, wall, surfaces?.stone ?? plaster);
       put(wood, x, 4.84, z + 0.81, 0.92, 1, 0.08);
       put(gold, x, 4.86, z + 0.95, 0.67, 0.7, 0.67, pole);
       put(roof, x, 6.55, z, 2, 2.4, 2, cone, shingle);
       put(gold, x, 7.8, z, 0.29, 0.29, 0.29, round);
     } else {
-      put(cream, x + 1.5, 3.81, z - 0.38, 0.52, 1.4, 0.57, cube, plaster);
+      put(
+        cream,
+        x + 1.5,
+        3.81,
+        z - 0.38,
+        0.52,
+        1.4,
+        0.57,
+        wall,
+        surfaces?.brick ?? plaster,
+      );
+      life?.chimneys.push(new T.Vector3(x + 1.5, 4.51, z - 0.38));
       for (let k = -5; k <= 5; k++) {
         put(
           k % 2 ? cream : roof,
@@ -328,6 +449,8 @@ export function scenery(
           0.416,
           0.2,
           1.14,
+          cube,
+          surfaces?.cloth ?? matte,
         );
         put(
           k % 2 ? cream : roof,
@@ -337,6 +460,93 @@ export function scenery(
           0.415,
           0.34,
           0.14,
+          cube,
+          surfaces?.cloth ?? matte,
+        );
+      }
+    }
+    if (extraScenery) {
+      life?.contact(x, z, 7.7, 5.9);
+      put("#b65c41", x - 1.87, 0.28, z + 1.92, 0.52, 0.56, 0.52, pole);
+      put(cream, x - 1.87, 0.53, z + 1.92, 0.58, 0.12, 0.58, pole);
+      life?.contact(x - 1.87, z + 1.92, 0.98, 0.82);
+      put(wood, x + 1.86, 0.29, z + 1.98, 0.61, 0.58, 0.6, trim, timber);
+      for (const h of [0.09, 0.5])
+        put("#674332", x + 1.86, h, z + 1.98, 0.63, 0.056, 0.62);
+      life?.contact(x + 1.86, z + 1.98, 1.24, 1.15);
+      life?.contact(x, z + 1.91, 2.5, 1.25);
+      put("#b48568", x, 0.15, z, 4.55, 0.28, 3.08, trim, surfaces?.brick);
+      put(cream, x, 0.065, z + 1.76, 1.48, 0.13, 0.46, trim, surfaces?.stone);
+      put(wood, x, 2.09, z + 1.61, 1.49, 0.16, 0.21, trim, timber);
+      for (const side of [-1, 1]) {
+        put(wood, x + side * 0.63, 1, z + 1.61, 0.12, 2, 0.21, trim, timber);
+        put(cream, x + side * 1.47, 2.18, z + 1.64, 1.25, 0.13, 0.32, trim);
+        put(
+          wood,
+          x + side * 2.22,
+          1.41,
+          z + 1.45,
+          0.1,
+          2.76,
+          0.12,
+          pole,
+          timber,
+        );
+      }
+      for (const side of [-1, 1]) {
+        for (const offset of [-0.56, 0.56])
+          put(
+            roof,
+            x + side * 1.47 + offset,
+            1.49,
+            z + 1.67,
+            0.18,
+            1.29,
+            0.11,
+            cube,
+            timber,
+          );
+        for (let j = 0; j < 4; j++)
+          put(
+            cream,
+            x + side * 2.17,
+            0.32 + j * 0.67,
+            z + 1.52,
+            0.24,
+            0.46,
+            0.22,
+            cube,
+            plaster,
+          );
+        if (church)
+          put(gold, x + side * 0.24, 1.1, z + 1.69, 0.12, 0.12, 0.12, round);
+        put(
+          wood,
+          x + side * 1.46,
+          3.46,
+          z + 0.78,
+          0.75,
+          0.72,
+          0.8,
+          cube,
+          timber,
+        );
+        put(cream, x + side * 1.46, 3.5, z + 1.2, 0.49, 0.45, 0.09, cube, glow);
+        put(roof, x + side * 1.46, 4, z + 0.84, 1, 0.63, 1, cone, shingle);
+      }
+      for (let j = -8; j <= 8; j++) {
+        const y = 2.61 + 0.32 * (j / 8) ** 2;
+        put(wood, x + j * 0.255, y, z + 2.55, 0.27, 0.035, 0.035);
+        put(
+          [cream, gold, pink][(j + 8) % 3],
+          x + j * 0.255,
+          y - 0.12,
+          z + 2.55,
+          0.16,
+          0.2,
+          0.16,
+          round,
+          glow,
         );
       }
     }
@@ -348,6 +558,49 @@ export function scenery(
     targets.push(hit);
   }
   stops.forEach(house);
+  if (surfaces) {
+    // Suspended pennants between the two plaza lamps.
+    for (let i = -10; i <= 10; i++) {
+      const y = 2.46 + 0.27 * (i / 10) ** 2;
+      put(wood, i * 0.33, y, 1, 0.36, 0.022, 0.024, cube, matte, i * 0.025);
+      put(
+        [accent, gold, cream][(i + 10) % 3],
+        i * 0.33,
+        y - 0.15,
+        1,
+        0.23,
+        0.32,
+        0.032,
+        cube,
+        surfaces.cloth,
+      );
+    }
+  }
+  if (extraScenery) {
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 6; j++) flowers(side * (2.1 + j * 0.48), 6.88);
+      for (let j = -3; j <= 3; j++) flowers(side * 2.62, j * 0.65);
+    }
+    for (let j = 0; j < 24; j++) {
+      const a = (j * Math.PI) / 12;
+      put(
+        cream,
+        1.57 * Math.sin(a),
+        0.55,
+        1.57 * Math.cos(a),
+        0.36,
+        0.19,
+        0.36,
+        round,
+        plaster,
+      );
+    }
+  }
+  if (garden) {
+    tree(stops.some((p) => p.id === "cafe") ? -3.02 : -5.1, 9.7);
+    tree(3.02, 9.7);
+  }
+  const vegetation = garden?.terrain(grass);
   // Tiered fountain and rippling basin
   roads.block(0, 0, 1.52);
   for (const [y, w, h] of [
@@ -356,21 +609,28 @@ export function scenery(
     [1.36, 1.58, 0.23],
     [1.69, 0.3, 0.64],
   ])
-    put("#eec69e", 0, y, 0, w, h, w, pole, plaster);
-  const water = new T.MeshStandardMaterial({
-    color: "#5dd5ce",
-    roughness: 0.15,
-    metalness: 0.18,
-  });
-  water.onBeforeCompile = (s) => {
-    s.uniforms.time = clock;
-    s.vertexShader =
-      "uniform float time;\n" +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\ntransformed.y+=.026*sin(length(position.xz)*21.-time*4.);",
-      );
-  };
+    if (surfaces && w === 3.3)
+      put("#eec69e", 0, y, 0, w, h, w, surfaces.basin(), surfaces.stone);
+    else put("#eec69e", 0, y, 0, w, h, w, pole, plaster);
+  life?.contact(0, 0, 4.65, 4.65);
+  life?.build();
+  const water =
+    surfaces?.water ??
+    new T.MeshStandardMaterial({
+      color: "#5dd5ce",
+      roughness: 0.15,
+      metalness: 0.18,
+    });
+  if (!kit)
+    water.onBeforeCompile = (s) => {
+      s.uniforms.time = clock;
+      s.vertexShader =
+        "uniform float time;\n" +
+        s.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\ntransformed.y+=.026*sin(length(position.xz)*21.-time*4.);",
+        );
+    };
   const foam = new T.Mesh(
     new T.RingGeometry(1.22, 1.27, 56),
     new T.MeshBasicMaterial({
@@ -381,6 +641,7 @@ export function scenery(
   );
   foam.rotation.x = -Math.PI / 2;
   foam.position.y = 0.595;
+  life?.foam(foam.material);
   scene.add(foam);
   const basin = new T.Mesh(
     new T.RingGeometry(0.22, 1.5, 48, 18).rotateX(-Math.PI / 2),
@@ -388,30 +649,52 @@ export function scenery(
   );
   basin.position.y = 0.56;
   scene.add(basin);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    for (let j = 0; j <= 10; j++) {
-      const r = j * 0.13;
-      put(
-        "#99f5ed",
-        r * Math.cos(a),
-        2.04 + r * 1.5 - r * r * 2,
-        r * Math.sin(a),
-        0.14,
-        0.24,
-        0.14,
-        round,
-      );
+  if (!kit)
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      for (let j = 0; j <= 10; j++) {
+        const r = j * 0.13;
+        put(
+          "#99f5ed",
+          r * Math.cos(a),
+          2.04 + r * 1.5 - r * r * 2,
+          r * Math.sin(a),
+          0.14,
+          0.24,
+          0.14,
+          round,
+        );
+      }
     }
-  }
   for (const { geometry, material, items } of batches.values()) {
+    if (
+      material instanceof T.MeshStandardMaterial &&
+      material.vertexColors &&
+      !geometry.hasAttribute("color")
+    ) {
+      const a = geometry.attributes.position,
+        tint = new T.BufferAttribute(new Float32Array(a.count * 3), 3);
+      for (let i = 0; i < a.count; i++) {
+        const v = 0.91 + 0.17 * a.getY(i);
+        tint.setXYZ(i, v, v, v);
+      }
+      geometry.setAttribute("color", tint);
+    }
     const mesh = new T.InstancedMesh(geometry, material, items.length);
     items.forEach(({ matrix, color }, i) => {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, color);
     });
     mesh.receiveShadow = true;
-    mesh.castShadow = material !== grass && material !== stone;
+    mesh.castShadow =
+      material !== grass &&
+      material !== stone &&
+      (!kit ||
+        (geometry !== trim &&
+          material !== glow &&
+          material !== surfaces?.brick &&
+          geometry !== round) ||
+        material === leaves);
     scene.add(mesh);
   }
   const signs = places.map((p) => {
@@ -421,7 +704,7 @@ export function scenery(
     const map = new T.CanvasTexture(c);
     map.colorSpace = T.SRGBColorSpace;
     const sprite = new T.Sprite(
-      new T.SpriteMaterial({ map, depthTest: false }),
+      new T.SpriteMaterial({ map, depthTest: false, fog: !kit }),
     );
     sprite.position.set(
       p.id === "thanks" ? -0.7 : p.x,
@@ -477,27 +760,60 @@ export function scenery(
   gradient.addColorStop(1, "#ffb94400");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 128, 128);
-  const halo = new T.SpriteMaterial({
+  const haloOptions = {
     map: new T.CanvasTexture(lantern),
     blending: T.AdditiveBlending,
     depthWrite: false,
-    opacity: dusk ? 0.95 : 0.35,
-  });
-  const beam = new T.ShaderMaterial({
+    opacity: 0.35,
     transparent: true,
-    depthWrite: false,
+  } as const;
+  const halo = kit
+    ? new T.PointsMaterial({ ...haloOptions, size: 2.4 })
+    : new T.SpriteMaterial(haloOptions);
+  const lamps: T.Vector3[] = [];
+  const beam =
+    life?.beam ??
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 vUv;void main(){gl_FragColor=vec4(1.,.76,.35,.11*pow(vUv.y,2.)*sin(vUv.x*3.14159));}`,
+    });
+  // Soft pools of lamplight share one texture and introduce no shadow passes.
+  const pools = new T.Group();
+  const poolShape = new T.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2);
+  const poolMaterial = new T.MeshBasicMaterial({
+    map: halo.map,
+    color: 0xff8628,
+    transparent: true,
+    opacity: 0.55,
     blending: T.AdditiveBlending,
-    vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 vUv;void main(){gl_FragColor=vec4(1.,.76,.35,.11*pow(vUv.y,2.)*sin(vUv.x*3.14159));}`,
+    depthWrite: false,
   });
+  scene.add(pools);
+  let dark = false;
+  function setNight(night: boolean) {
+    dark = night;
+    if (surfaces) surfaces.mist.value = night ? 0.085 : 0;
+    glow.emissiveIntensity = night ? 2.8 : 0.22;
+    halo.color.set(night ? 0xff9232 : 0xffffff);
+    halo.opacity = night ? 0.82 : 0.35;
+    pools.visible = night;
+  }
   const shafts = new T.Group();
   scene.add(shafts);
   for (const x of [-3.5, 3.5])
     for (const z of [-8, 1, 8]) {
-      const light = new T.Sprite(halo);
-      light.position.set(x, 2.24, z);
-      light.scale.setScalar(2.4);
-      scene.add(light);
+      const pool = new T.Mesh(poolShape, poolMaterial);
+      pool.position.set(x, 0.045, z);
+      pools.add(pool);
+      if (halo instanceof T.SpriteMaterial) {
+        const light = new T.Sprite(halo);
+        light.position.set(x, 2.24, z);
+        light.scale.setScalar(2.4);
+        scene.add(light);
+      } else lamps.push(new T.Vector3(x, 2.24, z));
       const shaft = new T.Mesh(
         new T.CylinderGeometry(0.17, 1.25, 2.28, 16, 1, true),
         beam,
@@ -505,6 +821,11 @@ export function scenery(
       shaft.position.set(x, 1.14, z);
       shafts.add(shaft);
     }
+  if (kit) {
+    scene.add(new T.Points(new T.BufferGeometry().setFromPoints(lamps), halo));
+    kit.combine(pools);
+    kit.combine(shafts);
+  }
   const post = stops.find((p) => p.id === "rsvp")!;
   const flag = new T.Mesh(
     new T.BoxGeometry(0.16, 0.6, 0.1).translate(0, 0.3, 0),
@@ -514,7 +835,9 @@ export function scenery(
   scene.add(flag);
   {
     const box = new T.Mesh(
-      new T.BoxGeometry(0.61, 0.78, 0.57),
+      kit
+        ? kit.beveled().scale(0.61, 0.78, 0.57)
+        : new T.BoxGeometry(0.61, 0.78, 0.57),
       new T.MeshStandardMaterial({ color: "#528878" }),
     );
     box.position.set(post.x + 1.46, 0.6, post.z);
@@ -539,7 +862,13 @@ export function scenery(
   ) {
     plaza.geometry = tier ? detailed : flat;
     plazaMaterial.displacementScale = tier ? 0.018 : 0;
-    shafts.visible = tier > 0;
+    shafts.visible = tier > 0 && (!kit || dark);
+    life?.update(tier, dark, reduced);
+    if (kit) halo.visible = tier !== 2 || !kit.params.bloom;
+    if (kit)
+      for (const target of targets)
+        if (target instanceof T.Sprite)
+          target.visible = kit.params.camera === "Follow";
     foam.scale.setScalar(1 + 0.055 * Math.sin(time * 4));
     flag.rotation.z = near === "rsvp" || sent ? 0 : -1.5;
     door.intensity = near === "event" ? 7 : 0;
@@ -551,11 +880,17 @@ export function scenery(
   }
   return {
     clock,
+    vegetation,
+    surfaces,
+    setNight,
     guestView,
     targets,
     signs,
     detail,
     dispose() {
+      vegetation?.dispose();
+      life?.dispose();
+      surfaces?.dispose();
       flat.dispose();
       detailed.dispose();
     },

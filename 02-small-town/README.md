@@ -32,7 +32,7 @@ Keep at least one named person and one event. Enter dates as YYYY-MM-DD and loca
 | --- | --- |
 | #story | Each story object becomes one card. Use leftImage and rightImage with their alt text or one spreadImage. |
 | #couple | Couple profiles, optional pictures and parents |
-| #event | Schedule, countdown, Google Maps, Google Calendar and ICS files |
+| #event | Schedule, countdown, Google Maps and Google Calendar |
 | #gallery | Each pair gives a filename without the .webp extension and a caption |
 | #rsvp | Attendance, optional song and public wish, guestbook and attending guest’s bookmark |
 | #gift | Account labels, holders and numbers with copy buttons |
@@ -45,11 +45,20 @@ Replace the demo illustrations in `public/images` with your own licensed WebP fi
 
 ## Getting around
 
-Choose **Explore town**, adjust the character or keep the default, and press **Start exploring**. Select **?** in the town to open the three-step tour. Replay a demonstration or press Escape to resume exploring.
+Choose **Explore town**, pick a **World view**, adjust your character and press **Start exploring**.
 
-Tap a sign, map number or footprints in the information list to walk to a stop. Tap the ground, drag the joystick or use WASD and arrow keys to steer. Drag the scene to rotate and use a mouse wheel to zoom. Press Enter or E, or select the nearby place to interact. Escape closes a panel.
+- **2D** is an illustrated overhead town that also works without WebGL.
+- **Basic 3D** is the original town and the default on WebGL devices.
+- **Detailed 3D** adds branching trees, leaf shadows, grass that bends as you walk, flowing water and spray, animated guest and couple models, and light reflected from nearby surfaces. Its renderer loads only when selected.
 
-Each stop earns one stamp. The post office requires a successful reply. When all stamps are filled, visit the fountain to download a passport. A closed RSVP prevents new RSVP stamps. All invitation details remain available. Progress lasts for the browser tab session. The language preference is saved separately. Settings include large text, reduced motion, dark panels and graphics quality. Browsers without WebGL can use the list.
+Use the moon or sun button to switch between day and night in any view. The same setting is available under **Night mode** in Settings. Switching keeps your position and stamps. The browser remembers your choice. On a first visit, `world.timeOfDay` sets the default. Both `day` and `golden` start in light mode, while `dusk` starts in night mode.
+
+Return home and select **Explore town** again to change views. Your character choices and stamps carry over during the visit. The first walk starts at the gate. Switching views during the same visit keeps the guest’s location. The browser remembers the selected view and graphics tier when local storage is available.
+ Select **?** in the town to open the three-step tour. Replay a demonstration or press Escape to resume exploring.
+
+Tap a sign, map number or footprints in the information list to walk to a stop. Tap the ground, drag the joystick or use WASD and arrow keys to steer. In 3D, drag the scene to rotate and use a mouse wheel to zoom. Press Enter or E, or select the nearby place to interact. Escape closes a panel.
+
+Each stop earns one stamp. The post office requires a successful reply. When all stamps are filled, visit the fountain to download a passport. A closed RSVP prevents new RSVP stamps. All invitation details remain available. Progress lasts for the browser tab session. The language preference is saved separately. Settings include large text, reduced motion, night mode and graphics quality. Browsers without WebGL can use the list.
 
 ## Receive replies
 
@@ -77,3 +86,12 @@ node scripts/replies.mjs show 12
 The list contains private data. Hiding a wish keeps the reply. A repeated name is blocked for 15 seconds, then a later reply creates another row. Reconcile repeat submissions before counting guests. The bookmark QR is a souvenir. The server saves replies without sending notifications.
 
 Back up the directory. Verify a real test reply survives a restart and redeploy. Check both languages, your actual phone, calendar times, venue links, audio playback and every optional section before sharing. Confirm redistribution permission for all replacement assets. Font licenses and sample media notes are under licenses/.
+
+
+## Checking Detailed 3D
+
+In development, open [the lighting controls](http://localhost:3000/?debug=town), choose **Explore town → Detailed 3D → Start exploring**, then expand **Town lighting**. The panel includes fixed camera positions, material samples, lighting presets, effect controls, and frame statistics. Select **Follow** and **Auto** to return to normal camera and lighting behavior. The panel is disabled in production.
+
+Use **Settings** to compare Low, Medium, High, and Auto. Low keeps textured surfaces, contact shadows, and lamp glows. Medium adds the raised plaza, denser grass and spray, smoke, and light shafts. High adds parallax and denser grass. On devices with floating-point render targets, High also adds half-resolution ambient occlusion and bloom. On capable desktops High can also gather indirect light from nearby visible surfaces. Auto reduces these effects, particle counts, and resolution before stepping down a tier. If Detailed 3D fails to load, the invitation tries Basic 3D.
+
+For a release check, compare the same camera locations at day, golden hour, and dusk. Walk the whole route on a recent iPhone and mid-range and low-end Android phones. Check frame rate after several minutes, temperature, battery use, and checkpoint visibility. Browser emulation alone cannot confirm these results.

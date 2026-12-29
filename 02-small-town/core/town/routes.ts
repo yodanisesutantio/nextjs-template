@@ -2,6 +2,9 @@ export type Point = { x: number; z: number };
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 export function streets() {
+  const terrain: { height: (x: number, z: number) => number } = {
+    height: () => 0,
+  };
   const obstacles: (Point & { r: number })[] = [];
   const block = (x: number, z: number, r: number) =>
     obstacles.push({ x, z, r: r + 0.35 });
@@ -9,6 +12,7 @@ export function streets() {
     Math.abs(x) <= 11 &&
     z >= -11 &&
     z <= 13 &&
+    terrain.height(x, z) < 0.15 &&
     !obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r);
   // Half-unit grid. Clamp a tap on scenery to the closest reachable cell.
   function route(start: Point, end: Point) {
@@ -41,5 +45,5 @@ export function streets() {
     for (let p: Cell | undefined = best; p?.prev; p = p.prev) path.unshift(p);
     return path;
   }
-  return { block, free, route };
+  return Object.assign(terrain, { block, free, route });
 }

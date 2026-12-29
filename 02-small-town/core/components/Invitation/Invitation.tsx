@@ -17,6 +17,8 @@ import {
   Globe2,
   MapPinned,
   Music2,
+  Moon,
+  Sun,
   VolumeX,
   Settings2,
   X,
@@ -27,7 +29,8 @@ import {
 import { wedding as w, world, SITE } from "@/data/site";
 import { places, stops, title, type Place, fountain } from "@/data/chapters";
 import { recall, remember } from "@/core/lib/session";
-import type { Controls, Options, mount } from "@/core/town/TownScene";
+import type { mount } from "@/core/town/TownScene";
+import type { Controls, Options, WorldView } from "@/core/town/navigation";
 import Creator from "./Creator";
 import TownTour from "./TownTour";
 import { Panel } from "./Panels";
@@ -38,9 +41,31 @@ export default function Invitation() {
   const { language, choose, date, text, copy } = useLanguage(),
     id = language === "id";
   const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  const night = resolvedTheme === "dark";
+  const toggleLighting = () => setTheme(night ? "light" : "dark");
   const [mode, modeTo] = useState<"cover" | "creator" | "town">("cover"),
     [sheet, show] = useState<Sheet>(),
     [guest, name] = useState("");
+  const [stage, setStage] = useState(0);
+  const [notice, setNotice] = useState(false);
+  useEffect(() => {
+    if (notice) {
+      const timer = setTimeout(() => setNotice(false), 4500);
+      return () => clearTimeout(timer);
+    }
+  }, [notice]);
+  const [view, setView] = useState<WorldView>("basic");
+  const [no3D, disable3D] = useState(false);
+  function selectView(next: WorldView) {
+    if (next === view) return;
+    loaded(false);
+    setStage(0);
+    setView(next);
+    try {
+      localStorage.setItem("town-view", next);
+    } catch {}
+  }
   const [look, change] = useState(world.guest),
     [ready, loaded] = useState(false),
     [near, nearby] = useState<Place>(),
@@ -63,6 +88,8 @@ export default function Invitation() {
     worldOn = mode !== "cover",
     person = guest || copy(w.greeting);
   const options: Options = {
+    night,
+    view,
     look,
     preview: !playing,
     paused: !!sheet,
@@ -142,6 +169,13 @@ export default function Invitation() {
       .trim()
       .slice(0, 140);
     const frame = requestAnimationFrame(() => {
+      setMounted(true);
+      try {
+        const preferred = localStorage.getItem("town-view");
+        if (preferred === "detailed" || preferred === "2d") setView(preferred);
+        const q = localStorage.getItem("town-graphics");
+        if (q && ["0", "1", "2"].includes(q)) setQuality(q);
+      } catch {}
       name(to);
       reduce(matchMedia("(prefers-reduced-motion: reduce)").matches);
       mark(
@@ -176,16 +210,36 @@ export default function Invitation() {
     let cancelled = false;
     function fallback() {
       if (cancelled) return;
+      if (view === "detailed") {
+        cancelled = true;
+        loaded(false);
+        setView("basic");
+        setNotice(true);
+        return;
+      }
+      if (view !== "2d" && current().preview) {
+        disable3D(true);
+        loaded(false);
+        setView("2d");
+        return;
+      }
       fail(true);
       modeTo("cover");
       nearby(undefined);
       show("list");
       loaded(false);
     }
-    import("@/core/town/TownScene")
-      .then(({ mount }) => {
+    const renderer =
+      view === "2d"
+        ? import("@/core/town/Town2D")
+        : view === "detailed"
+          ? import("@/core/town/detail")
+          : import("@/core/town/TownScene");
+    renderer
+      .then(async ({ mount }) => {
         if (cancelled) return;
         if (
+          view !== "2d" &&
           !canvas.current?.getContext("webgl2", {
             antialias: true,
             alpha: true,
@@ -193,6 +247,13 @@ export default function Invitation() {
         ) {
           fallback();
           return;
+        }
+        if (view === "detailed") {
+          setStage(1);
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          );
+          if (cancelled) return;
         }
         scene.current = mount(
           canvas.current!,
@@ -207,23 +268,30 @@ export default function Invitation() {
           },
           current(),
         );
-        loaded(true);
+        if (scene.current.warm) {
+          setStage(2);
+          await scene.current.warm();
+        }
+        if (!cancelled) loaded(true);
       })
-      .catch(fallback);
+      .catch((e) => {
+        if (process.env.NODE_ENV === "development") console.error(e);
+        fallback();
+      });
     return () => {
       cancelled = true;
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [worldOn]);
+  }, [worldOn, view]);
   useEffect(() => {
     scene.current?.update(current());
-  }, [look, playing, sheet, id, visited, reduced, quality, complete]);
+  }, [look, playing, sheet, id, visited, reduced, quality, complete, night]);
   useEffect(() => {
-    if (!playing || sheet || !sound) return;
+    if (!playing || sheet || !sound || night) return;
     const timer = setInterval(() => effect("bird"), 9100);
     return () => clearInterval(timer);
-  }, [playing, sheet, sound]);
+  }, [playing, sheet, sound, night]);
   useEffect(() => {
     const d = dialog.current;
     if (!sheet) {
@@ -281,11 +349,18 @@ export default function Invitation() {
       {!playing && <div className={`landscape`} />}
       {worldOn && (
         <canvas
-          key={`town`}
+          key={view}
           ref={canvas}
           tabIndex={-1}
           aria-label={world.townName || SITE.name}
         />
+      )}
+      {notice && (
+        <div className={`town-notice`} role={`status`}>
+          {id
+            ? "Beralih ke 3D dasar agar tetap lancar."
+            : "Switched to Basic 3D for smoother play."}
+        </div>
       )}
       <header>
         {mode === "cover" ? (
@@ -308,6 +383,17 @@ export default function Invitation() {
         {playing && info}
         <nav>
           {!playing && selectLanguage}
+          <button
+            type={`button`}
+            className={`lighting`}
+            aria-label={text("Night mode")}
+            title={text("Night mode")}
+            aria-pressed={mounted ? night : undefined}
+            onClick={toggleLighting}
+          >
+            <Moon className={`moon`} />
+            <Sun className={`sun`} />
+          </button>
           <button
             aria-label={sound ? text("Mute music") : text("Play music")}
             onClick={toggle}
@@ -353,7 +439,11 @@ export default function Invitation() {
           <footer>
             <button
               className={`rust explore`}
-              onClick={() => (failed ? show("list") : modeTo("creator"))}
+              onClick={() => {
+                setStage(0);
+                if (failed) show("list");
+                else modeTo("creator");
+              }}
             >
               <MapPinned />
               {failed ? all : id ? "Jelajahi kota" : "Explore town"}
@@ -365,7 +455,10 @@ export default function Invitation() {
       )}
       {mode === "creator" && (
         <>
-          <Creator {...{ look, change, ready }} start={() => modeTo("town")} />
+          <Creator
+            {...{ view, selectView, no3D, look, change, ready, stage }}
+            start={() => modeTo("town")}
+          />
           <div className={`skip`}>{info}</div>
         </>
       )}
@@ -522,20 +615,23 @@ export default function Invitation() {
               />
             </label>
             <label>
-              {id ? "Mode gelap" : "Dark mode"}
+              {text("Night mode")}
               <input
                 type={`checkbox`}
-                checked={resolvedTheme === "dark"}
-                onChange={() =>
-                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
-                }
+                checked={night}
+                onChange={toggleLighting}
               />
             </label>
-            <label>
+            <label hidden={worldOn && view === "2d"}>
               {id ? "Grafis" : "Graphics"}
               <select
                 value={quality}
-                onChange={(e) => setQuality(e.target.value)}
+                onChange={(e) => {
+                  setQuality(e.target.value);
+                  try {
+                    localStorage.setItem("town-graphics", e.target.value);
+                  } catch {}
+                }}
               >
                 {(id
                   ? ["Otomatis", "Rendah", "Sedang", "Tinggi"]

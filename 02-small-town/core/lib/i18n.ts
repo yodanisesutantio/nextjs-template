@@ -1,6 +1,7 @@
 import { SITE } from "@/data/site";
 const id = {
   Language: "Bahasa",
+  "Night mode": "Mode malam",
   "Large text": "Teks besar",
   "How to explore": "Cara menjelajah",
   "Town tour": "Tur kota",

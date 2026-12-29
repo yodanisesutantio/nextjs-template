@@ -33,13 +33,12 @@ test("minimal, optional and long-content invitations", () => {
     /wedding.zone/,
   );
 });
-test("Jakarta event converts to the same UTC instant for Google and ICS", () => {
+test("Google Calendar uses the correct UTC range for a Jakarta event", () => {
   const links = details(minimal.events[0]);
   assert.equal(
     new URL(links.calendar).searchParams.get("dates"),
     "20300421T073000Z/20300421T100000Z",
   );
-  assert.match(decodeURIComponent(links.ics), /DTSTART:20300421T073000Z/);
 });
 test("grid detours around the fountain and stops short of inaccessible scenery", () => {
   const map = streets();

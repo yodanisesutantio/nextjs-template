@@ -290,6 +290,7 @@ canvas {
 }
 .creator {
   --height: min(83dvh, 705px);
+  --preview-height: min(16dvh, 138px);
 }
 section.creator,
 dialog {
@@ -311,7 +312,9 @@ section.creator {
   top: 47%;
   left: 50%;
   transform: translate(-50%, -50%);
-  padding-top: min(23dvh, 190px);
+  padding-top: 0;
+  height: var(--height);
+  scroll-padding-top: calc(var(--preview-height) + 45px);
   max-height: var(--height);
   width: min(92%, 410px);
 }
@@ -321,14 +324,11 @@ main.creator canvas {
   top: calc(47% - var(--height) / 2 + 6px);
   left: calc(50% - 100px);
   width: 200px;
-  height: min(22dvh, 180px);
-}
-section.creator {
-  height: var(--height);
-  scroll-padding-top: 23dvh;
+  height: var(--preview-height);
 }
 .shuffle {
   position: absolute;
+  z-index: 2;
   right: 16px;
   top: 16px;
   background: var(--tint);
@@ -365,7 +365,12 @@ fieldset button {
 }
 .creator h2 {
   font-size: 1.6em;
-  margin: 0.1em 0 0.45em;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: calc(var(--preview-height) + 6px) 0 6px;
+  margin: 0;
+  background: var(--paper);
 }
 .creator .rust {
   margin: 6px 0;
@@ -495,7 +500,47 @@ fieldset button {
   width: max-content;
   bottom: 9%;
 }
-.dark dialog {
+.lighting .sun,
+.dark .lighting .moon {
+  display: none;
+}
+.dark .lighting .sun {
+  display: block;
+}
+.dark .lighting[aria-pressed="true"]:not(:focus-visible) {
+  outline: none;
+  color: #ffda85;
+}
+.dark .landscape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    #111c42f7,
+    #273667dc 24%,
+    #27346555 58%,
+    #0a113b99
+  );
+}
+.dark .hero,
+.dark .brand {
+  color: #fff2d4;
+  --muted: #ffdbac;
+}
+.dark h1 {
+  text-shadow: 0 3px #1d164f;
+}
+.dark h1 em {
+  color: #ffc575;
+}
+.dark .date i {
+  background: #ffc575;
+}
+.dark dialog,
+.dark section.creator,
+.dark header,
+.dark .town-controls {
+  color: var(--ink);
   --paper: #32251f;
   --ink: #ffefd6;
   --line: #715141;
@@ -638,7 +683,7 @@ article,
     600 1.8em Fraunces,
     serif;
 }
-label {
+label:not([hidden]) {
   display: block;
   margin: 1em 0;
   text-align: left;
@@ -803,12 +848,6 @@ form {
   }
 }
 @media (max-height: 675px) {
-  .creator canvas {
-    height: 18dvh !important;
-  }
-  section.creator {
-    padding-top: 19dvh;
-  }
   .shuffle {
     top: 12px;
   }
@@ -836,7 +875,7 @@ form {
 }
 @media (max-height: 790px) {
   .creator {
-    --height: min(84dvh, 590px);
+    --height: min(84dvh, 618px);
   }
 }
 @media (max-height: 650px) {
@@ -845,20 +884,6 @@ form {
   }
   section.creator {
     padding: 0 10px 12px;
-  }
-  .creator h2 {
-    padding-top: 21dvh;
-    position: sticky;
-    top: 0;
-    background: var(--paper);
-    z-index: 1;
-  }
-  .shuffle {
-    position: sticky;
-    float: right;
-    top: 18px;
-    z-index: 3;
-    margin-bottom: -46px;
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -919,15 +944,6 @@ form {
     transform: translateX(32px) rotate(500deg);
   }
 }
-@media (max-height: 650px) {
-  section.creator .shuffle {
-    position: absolute;
-  }
-  section.creator h2 {
-    padding-top: 21dvh;
-  }
-}
-
 .tour-help {
   position: absolute;
   right: 3%;
@@ -1092,5 +1108,110 @@ dialog.town-tour {
 @media (prefers-reduced-motion: reduce) {
   .tour-actions .replay {
     display: none;
+  }
+}
+
+.world-view > div {
+  display: flex;
+  gap: 4px;
+  border-radius: 22px;
+  background: var(--tint);
+  padding: 4px;
+}
+.world-view label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: auto;
+  gap: 5px;
+  padding: 7px 2px;
+  margin: 0;
+  border-radius: 22px;
+  font-size: 0.83em;
+  cursor: pointer;
+}
+.world-view input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.world-view label:has(:checked) {
+  background: var(--paper);
+  box-shadow: 0 1px 4px #49260526;
+}
+.world-view label:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.world-view small {
+  margin-top: 4px;
+}
+@media (max-width: 370px) {
+  .world-view label {
+    font-size: 0.77em;
+  }
+}
+
+@media (max-width: 375px) {
+  .cover nav button:first-child svg {
+    display: none;
+  }
+  .cover nav button:first-child {
+    padding-inline: 5px;
+  }
+  .cover .brand {
+    font-size: 0.95rem;
+  }
+  .town header .info {
+    padding-inline: 5px;
+  }
+}
+
+.town-notice {
+  position: fixed;
+  z-index: 15;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 12px 18px;
+  border-radius: 24px;
+  box-shadow: 0 4px 18px #42231333;
+}
+.creator .world-view small {
+  display: block;
+  font-weight: 700;
+}
+@media (max-height: 700px) {
+  .creator fieldset {
+    margin-bottom: 4px;
+  }
+  .creator fieldset label {
+    padding-block: 4px;
+  }
+  .creator .world-view small {
+    font-size: 0.78em;
+  }
+  .creator section.creator {
+    padding-bottom: 6px;
+  }
+}
+@media (max-height: 680px) {
+  .creator {
+    --preview-height: min(13dvh, 86px);
+  }
+  .creator legend {
+    margin-bottom: 2px;
+  }
+  .creator fieldset button:not(.swatch) {
+    padding-block: 0.32em;
+  }
+  .creator .rust {
+    margin-block: 2px;
+  }
+  .creator h2 {
+    padding-bottom: 3px;
   }
 }

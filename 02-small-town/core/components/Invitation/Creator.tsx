@@ -1,5 +1,6 @@
 import { Shuffle, ArrowRight } from "lucide-react";
 import { world } from "@/data/site";
+import type { WorldView } from "@/core/town/navigation";
 import type { Look } from "@/core/lib/config";
 import { useLanguage } from "./Language";
 const choices = {
@@ -27,15 +28,23 @@ const bahasa: Record<string, string> = {
   glasses: "Kacamata",
 };
 export default function Creator({
+  view,
+  selectView,
+  no3D,
   look,
   change,
   start,
   ready,
+  stage,
 }: {
+  view: WorldView;
+  selectView: (view: WorldView) => void;
+  no3D: boolean;
   look: Look;
   change: (v: Look) => void;
   start: () => void;
   ready: boolean;
+  stage: number;
 }) {
   const id = useLanguage().language === "id";
   const keys = Object.keys(choices) as (keyof Look)[];
@@ -57,6 +66,59 @@ export default function Creator({
         <Shuffle />
       </button>
       <h2>{id ? "Pilih gayamu" : "Make it yours"}</h2>
+      <fieldset className={`world-view`}>
+        <legend>{id ? "Tampilan kota" : "World view"}</legend>
+        <div>
+          {(["2d", "basic", "detailed"] as const).map((value) => (
+            <label key={value}>
+              <input
+                type={`radio`}
+                name={`world-view`}
+                value={value}
+                checked={value === view}
+                disabled={no3D && value !== "2d"}
+                onChange={() => selectView(value)}
+              />
+              {value === "2d"
+                ? "2D"
+                : value === "basic"
+                  ? id
+                    ? "3D dasar"
+                    : "Basic 3D"
+                  : id
+                    ? "3D detail"
+                    : "Detailed 3D"}
+            </label>
+          ))}
+        </div>
+        {no3D ? (
+          <small role={`status`}>
+            {id
+              ? "3D tidak tersedia di perangkat ini."
+              : "3D is unavailable on this device."}
+          </small>
+        ) : (
+          view === "detailed" && (
+            <small role={`status`}>
+              {ready
+                ? id
+                  ? "Detail lebih tinggi menggunakan lebih banyak baterai."
+                  : "More detail uses more battery."
+                : (id
+                    ? [
+                        "Menumbuhkan pohon…",
+                        "Mengisi air mancur…",
+                        "Menyalakan lampu…",
+                      ]
+                    : [
+                        "Growing trees…",
+                        "Filling the fountain…",
+                        "Lighting the town…",
+                      ])[stage]}
+            </small>
+          )
+        )}
+      </fieldset>
       {keys.map((k) =>
         k === "hairColor" && look.hair === "hijab" ? null : (
           <fieldset key={k}>

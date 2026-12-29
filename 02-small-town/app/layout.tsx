@@ -1,5 +1,5 @@
 import { text } from "@/core/lib/i18n";
-import { SITE, wedding } from "@/data/site";
+import { SITE, wedding, world } from "@/data/site";
 import type { Metadata } from "next";
 import "@fontsource/fraunces/latin-600.css";
 import "@fontsource/nunito/latin-600.css";
@@ -29,7 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className={`min-h-full flex flex-col`}>
-        <ThemeProvider attribute={`class`} defaultTheme={`system`} enableSystem>
+        <ThemeProvider
+          attribute={`class`}
+          defaultTheme={world.timeOfDay === "dusk" ? "dark" : "light"}
+        >
           {children}
         </ThemeProvider>
       </body>

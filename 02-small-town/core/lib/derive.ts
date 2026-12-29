@@ -52,23 +52,6 @@ export function details(e: (typeof w.events)[number]) {
       .split(".")[0] + "Z";
   const start = utc(e.start),
     end = utc(e.end);
-  const escape = (s: string) =>
-    s.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/[,;]/g, "\\$&");
-  const ics = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Little Town//Wedding//EN",
-    "BEGIN:VEVENT",
-    "UID:" + start + "-" + encodeURIComponent(text) + "@small-town",
-    "DTSTAMP:" + start,
-    "DTSTART:" + start,
-    "DTEND:" + end,
-    "SUMMARY:" + escape(text),
-    "LOCATION:" + escape(location),
-    "END:VEVENT",
-    "END:VCALENDAR",
-    "",
-  ].join("\r\n");
   return {
     map:
       e.map ||
@@ -83,6 +66,5 @@ export function details(e: (typeof w.events)[number]) {
         dates: start + "/" + end,
         ctz: w.zone,
       }),
-    ics: "data:text/calendar;charset=utf-8," + encodeURIComponent(ics),
   };
 }

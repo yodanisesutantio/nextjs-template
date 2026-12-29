@@ -1,28 +1,19 @@
+import type { Detailed } from "./detail";
 import { finish } from "./post";
 import * as T from "three";
-import type { Look } from "@/core/lib/config";
+
 import { world } from "@/data/site";
-import { places, type Place } from "@/data/chapters";
+
 import { doll } from "./characters";
-import { streets, distance, type Point } from "./routes";
-import { scenery } from "./scenery";
-export type Options = {
-  look: Look;
-  preview: boolean;
-  paused: boolean;
-  id: boolean;
-  visited: string[];
-  reduced: boolean;
-  quality: string;
-  celebrate: boolean;
-};
-export type Controls = { stick: Point; walk?: (place: Place) => void };
-type Events = {
-  near: (place?: Place) => void;
-  arrive: (place: Place) => void;
-  fail: () => void;
-  cue: (type: string) => void;
-};
+import { streets, distance } from "./routes";
+import { scenery, accent } from "./scenery";
+import {
+  navigation,
+  start,
+  type Options,
+  type Events,
+  type Controls,
+} from "./navigation";
 function release(root: T.Object3D, materials = true) {
   root.traverse((mesh) => {
     if (mesh instanceof T.InstancedMesh) mesh.dispose();
@@ -47,36 +38,60 @@ export function mount(
   controls: Controls,
   events: Events,
   initial: Options,
+  kit?: Detailed,
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: true,
   });
+  if (kit)
+    renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+      if (process.env.NODE_ENV === "development")
+        console.error(
+          gl.getProgramInfoLog(program),
+          gl.getShaderInfoLog(vertex),
+          gl.getShaderInfoLog(fragment),
+        );
+      queueMicrotask(events.fail);
+    };
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.outputColorSpace = T.SRGBColorSpace;
   const camera = new T.PerspectiveCamera(43, 1, 0.1, 80),
     scene = new T.Scene();
   const roads = streets(),
-    town = scenery(scene, roads, renderer.capabilities.getMaxAnisotropy());
-  const dusk = world.timeOfDay === "dusk",
-    day = world.timeOfDay === "day";
-  const horizon = dusk ? "#81799b" : day ? "#cde8ed" : "#ffddaf";
-  scene.background = new T.Color(horizon);
-  scene.fog = new T.Fog(horizon, 21, 42);
-  scene.add(
-    new T.HemisphereLight(
-      dusk ? "#999bef" : "#fffbf0",
-      "#ffc599",
-      dusk ? 1.1 : 1.8,
-    ),
-  );
-  const sun = new T.DirectionalLight(
-    day ? "#fff8dd" : "#ffd397",
-    dusk ? 0.75 : 3.1,
-  );
-  sun.position.set(-12, day ? 26 : 15, 10);
-  scene.add(sun);
+    town = scenery(scene, roads, renderer.capabilities.getMaxAnisotropy(), kit);
+  const horizon = new T.Color();
+  const haze = new T.Fog(0xffffff, 21, 42);
+  scene.background = horizon;
+  scene.fog = haze;
+  const sky = new T.HemisphereLight();
+  const sun = new T.DirectionalLight();
+  const lantern = new T.PointLight(0xffc37a, 0, 4.2);
+  scene.add(sky, sun, lantern);
+
+  const env = kit?.environment(renderer, scene, sun, sky, kit.params);
+  let dark = false;
+  function lighting(night: boolean) {
+    const preset = kit?.params.preset ?? "Auto";
+    if (preset !== "Auto") night = preset === "Dusk";
+    dark = night;
+    const day =
+      preset === "Day" || (preset === "Auto" && world.timeOfDay === "day");
+    horizon.set(night ? "#1c2855" : day ? "#cde8ed" : "#ffddaf");
+    haze.color.copy(horizon);
+    sky.color.set(night ? "#849fff" : "#fffbf0");
+    sky.groundColor.set(night ? "#635691" : "#ffc599");
+    sky.intensity = night ? 0.84 : 1.8;
+    sun.color.set(night ? "#9cbfff" : day ? "#fff8dd" : "#ffd397");
+    sun.intensity = night ? 0.94 : 3.1;
+    sun.position.set(night ? 12 : -12, night ? 19 : day ? 26 : 15, 10);
+    renderer.toneMappingExposure = night ? 0.88 : 1;
+    lantern.intensity = night ? 5 : 0;
+    env?.apply(night, day);
+    indirect?.set(night);
+    town.setNight(night);
+  }
   Object.assign(sun.shadow.camera, {
     left: -19,
     right: 19,
@@ -89,19 +104,33 @@ export function mount(
   sun.shadow.bias = -0.00035;
   sun.castShadow = true;
   renderer.shadowMap.type = T.PCFShadowMap;
-  const cloth = new T.MeshStandardMaterial({ vertexColors: true });
-  const start = { x: 0, z: 7.8 };
-  let player = doll(initial.look, cloth);
+  const cloth = kit
+    ? new T.MeshPhysicalMaterial({
+        vertexColors: true,
+        sheen: 0.18,
+        sheenColor: 0xffe2d6,
+      })
+    : new T.MeshStandardMaterial({ vertexColors: true });
+
+  const guestModel = kit?.hero ?? doll;
+  let player = guestModel(initial.look, cloth);
   const preview = new T.Scene();
-  preview.add(new T.HemisphereLight(0xfffaff, 0xffdcc6, 2.1), sun.clone());
+  const portraitLight = new T.DirectionalLight(0xffd397, 3.1);
+  portraitLight.position.set(-12, 15, 10);
+  preview.add(new T.HemisphereLight(0xfffaff, 0xffdcc6, 2.1), portraitLight);
   const shadow = new T.Mesh(
     new T.CircleGeometry(0.47, 20),
     new T.MeshBasicMaterial({
+      map: kit?.softSpot() ?? null,
       color: 0x422012,
       transparent: true,
       opacity: 0.24,
     }),
   );
+  if (kit) {
+    shadow.scale.setScalar(1.45);
+    shadow.material.opacity = 0.55;
+  }
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.046;
   scene.add(shadow);
@@ -114,7 +143,7 @@ export function mount(
     [4, -3],
   ].map(([x, z], i) => {
     const bride = i % 2 === 0;
-    const npc = doll(
+    const npc = (i < 4 && kit ? kit.hero : doll)(
       {
         ...world.guest,
         hair: bride ? "bun" : "short",
@@ -128,10 +157,26 @@ export function mount(
       },
       cloth,
       bride && i < 4,
+      true,
     );
     npc.root.position.set(x, 0, z);
     const shade = shadow.clone();
     shade.position.set(x, 0.046, z);
+    if (kit && i >= 4)
+      npc.root.traverse((o) => {
+        if (o instanceof T.Mesh)
+          o.geometry.setAttribute(
+            "region",
+            new T.BufferAttribute(
+              new Float32Array(o.geometry.attributes.position.count),
+              1,
+            ),
+          );
+      });
+    if (kit && i >= 4)
+      npc.root.children[0].children.forEach((part, i) => {
+        if (i > 0) part.castShadow = false;
+      });
     scene.add(npc.root, shade);
     return { npc, x, z, shade };
   });
@@ -148,6 +193,28 @@ export function mount(
     dust,
     new T.PointsMaterial({ color: 0xfff4b2, size: 0.065 }),
   );
+  if (kit) {
+    pollen.material.map = kit.softSpot();
+    pollen.material.transparent = true;
+    pollen.material.depthWrite = false;
+    pollen.material.blending = T.AdditiveBlending;
+    pollen.material.onBeforeCompile = (s) => {
+      s.uniforms.time = town.clock;
+      s.vertexShader =
+        "uniform float time;varying float blink;\n" +
+        s.vertexShader.replace(
+          "gl_PointSize = size;",
+          `blink=.65+.35*sin(time*2.+float(gl_VertexID)*4.1);
+ gl_PointSize=size*(1.2+blink);`,
+        );
+      s.fragmentShader =
+        "varying float blink;\n" +
+        s.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          "outgoingLight*=blink*2.6;\n#include <opaque_fragment>",
+        );
+    };
+  }
   pollen.frustumCulled = false;
   scene.add(pollen);
   let config = initial,
@@ -155,24 +222,13 @@ export function mount(
     scale = 1,
     frames = 0,
     elapsed = 0,
-    angle = 0,
-    zoom = 1,
+    angle = controls.resume?.angle ?? 0,
+    zoom = controls.resume?.zoom ?? 1,
     hop = 0,
     active = false;
-  let path: Point[] = [],
-    goal: Place | undefined,
-    near: Place | undefined;
-  const keys = new Set<string>(),
-    pointer = new T.Vector2(),
+  const pointer = new T.Vector2(),
     ray = new T.Raycaster();
   let drag: { x: number; y: number; a: number; id: number } | undefined;
-  function stop() {
-    keys.clear();
-    drag = undefined;
-    controls.stick = { x: 0, z: 0 };
-    path = [];
-    goal = undefined;
-  }
   let dirty = true;
   function resize() {
     dirty = true;
@@ -190,16 +246,18 @@ export function mount(
     camera.updateProjectionMatrix();
   }
   let post: ReturnType<typeof finish> | undefined;
-  function quality(level: number) {
+  function quality(level: number, adaptive = false) {
     post?.dispose();
     post =
       level === 2 && renderer.extensions.has("EXT_color_buffer_float")
-        ? finish(renderer, camera)
+        ? kit
+          ? kit.finish(renderer, camera, kit.params)
+          : finish(renderer, camera)
         : undefined;
-    tier = level;
+    tier = kit && level === 2 && !post ? 1 : level;
     frames = elapsed = 0;
-    scale = 1;
-    renderer.shadowMap.enabled = tier > 0;
+    if (!adaptive) scale = 1;
+    renderer.shadowMap.enabled = !!kit || tier > 0;
     sun.shadow.mapSize.setScalar(512 << tier);
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
@@ -209,11 +267,23 @@ export function mount(
     resize();
   }
   function update(next: Options) {
+    if (!active || config.night !== next.night) lighting(next.night);
     if (!active || config.quality !== next.quality) {
+      if (active && kit) {
+        kit.params.bloom = 0.22;
+        kit.params.particles = 1;
+        kit.params.ssgi = kit.desktopGI;
+      }
       const auto =
-        navigator.hardwareConcurrency <= 4
+        navigator.hardwareConcurrency <= 4 ||
+        (kit &&
+          ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ??
+            8) < 4) ||
+        (kit && renderer.capabilities.maxTextureSize < 4096)
           ? 0
-          : matchMedia("(pointer:coarse)").matches || innerWidth < 768
+          : matchMedia("(pointer:coarse)").matches ||
+              innerWidth < 768 ||
+              (kit && devicePixelRatio > 2)
             ? 1
             : 2;
       quality(next.quality === "auto" ? auto : Number(next.quality));
@@ -221,7 +291,7 @@ export function mount(
     if (next.look !== config.look) {
       player.root.removeFromParent();
       release(player.root, false);
-      player = doll(next.look, cloth);
+      player = guestModel(next.look, cloth);
     }
     if (
       !active ||
@@ -241,48 +311,54 @@ export function mount(
     if (!active || config.id !== next.id || config.visited !== next.visited)
       town.signs.forEach((draw) => draw(next.id, next.visited));
     if (next.visited.length > config.visited.length) hop = 0.55;
-    if (next.paused || next.preview) stop();
+    if (next.paused || next.preview) {
+      drag = undefined;
+      nav.stop();
+    }
     config = next;
     active = true;
     resize();
   }
-  update(initial);
+
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   const paused = () => config.paused || config.preview;
   const abort = new AbortController(),
     opts = { signal: abort.signal };
-  controls.walk = (p) => {
-    path = roads.route(player.root.position, p);
-    goal = p;
-  };
-  window.addEventListener("blur", stop, opts);
+  const nav = navigation(
+    canvas,
+    playerDot,
+    controls,
+    events,
+    roads,
+    paused,
+    abort.signal,
+  );
+  const panel =
+    kit && town.surfaces
+      ? kit.panel(canvas, scene, town.surfaces, kit.params, () => {
+          lighting(config.night);
+          dirty = true;
+        })
+      : undefined;
+  const target = new T.Vector3(),
+    projected = new T.Vector3(),
+    offset = new T.Vector3(0, 2.1, 0);
+  function floor(x: number, z: number) {
+    if (!kit) return 0;
+    if (Math.max(Math.abs(x), Math.abs(z)) <= 5.5)
+      return 0.018 + (tier ? roads.height(x, z) : 0);
+    return 0.01;
+  }
+  const indirect = kit?.bounce(scene, cloth, accent, town.clock);
+  update(initial);
   window.addEventListener(
-    "keydown",
-    (e) => {
-      if (paused() || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (near && (e.key === "Enter" || e.code === "KeyE")) {
-        if (
-          e.key === "Enter" &&
-          e.target instanceof Element &&
-          e.target.matches(
-            "button:focus-visible, a, input, textarea, select, [contenteditable]",
-          )
-        )
-          return;
-        e.preventDefault();
-        if (!e.repeat) events.arrive(near);
-        return;
-      }
-      if (/^(Arrow(Up|Left|Right|Down)|Key[WASD])$/.test(e.code)) {
-        if (!e.repeat) canvas.focus({ preventScroll: true });
-        keys.add(e.code);
-        e.preventDefault();
-      }
+    "blur",
+    () => {
+      drag = undefined;
     },
     opts,
   );
-  window.addEventListener("keyup", (e) => keys.delete(e.code), opts);
   canvas.addEventListener(
     "pointerdown",
     (e) => {
@@ -326,8 +402,7 @@ export function mount(
         new T.Vector3(),
       );
       if (point) {
-        goal = undefined;
-        path = roads.route(player.root.position, point);
+        nav.goTo(point);
       }
     },
     opts,
@@ -341,66 +416,11 @@ export function mount(
     opts,
   );
   canvas.addEventListener("webglcontextlost", events.fail, opts);
-  const down = (key: string, arrow: string) =>
-    Number(keys.has("Key" + key) || keys.has("Arrow" + arrow));
-  let stride = 0;
-  function move(dt: number) {
-    const pos = player.root.position;
-    const x = down("D", "Right") - down("A", "Left") + controls.stick.x,
-      z = down("S", "Down") - down("W", "Up") + controls.stick.z;
-    const sin = Math.sin(angle),
-      cos = Math.cos(angle);
-    let dx = x * cos + z * sin,
-      dz = z * cos - x * sin;
-    if (x || z) {
-      path = [];
-      goal = undefined;
-    } else if (path.length) {
-      dx = path[0].x - pos.x;
-      dz = path[0].z - pos.z;
-    }
-    const len = Math.hypot(dx, dz),
-      step = Math.min(path.length ? len : 1, dt * 4.7);
-    if (len) {
-      player.root.rotation.y = Math.atan2(dx, dz);
-      dx *= step / len;
-      dz *= step / len;
-      if (path.length || roads.free(pos.x + dx, pos.z + dz)) {
-        pos.x += dx;
-        pos.z += dz;
-      } else if (roads.free(pos.x + dx, pos.z)) pos.x += dx;
-      else if (roads.free(pos.x, pos.z + dz)) pos.z += dz;
-      stride += step;
-      if (stride > 1.5) {
-        stride = 0;
-        events.cue("step");
-      }
-    }
-    if (path.length && distance(path[0], pos) < 0.02) path.shift();
-
-    const next = places.find((p) => distance(pos, p) < 1.7);
-    if (next !== near) {
-      near = next;
-      events.near(next);
-    }
-    if (goal && !path.length) {
-      if (goal === near) events.arrive(goal);
-      goal = undefined;
-    }
-    marker.visible = !!path.length;
-    if (path.length) {
-      const target = path[path.length - 1];
-      marker.position.set(target.x, 0.06, target.z);
-    }
-    playerDot.style.left = 50 + pos.x * 3.68 + "%";
-    playerDot.style.top = 50 + pos.z * 3.38 + "%";
-    playerDot.style.transform =
-      "translate(-50%,-50%) rotate(" +
-      (-player.root.rotation.y + Math.PI) +
-      "rad)";
-    return len > 0;
-  }
-  const focus = new T.Vector3(start.x, 0, start.z - 1.6);
+  const focus = new T.Vector3(
+    controls.resume?.focusX ?? start.x,
+    0,
+    controls.resume?.focusZ ?? start.z - 1.6,
+  );
   let frame = 0,
     last = performance.now(),
     t = 0;
@@ -421,16 +441,27 @@ export function mount(
       player.animate(t, false, false);
       renderer.render(preview, camera);
     } else {
-      const walking = !paused() && move(dt);
+      const walking = !paused() && nav.move(dt, angle);
+      const { near, target: destination } = nav;
+      pos.set(nav.pos.x, floor(nav.pos.x, nav.pos.z), nav.pos.z);
+      player.root.rotation.y = nav.heading;
+      lantern.position.set(pos.x - 0.5, 2.3, pos.z + 1.1);
+      marker.visible = !!destination;
+      if (destination) marker.position.set(destination.x, 0.06, destination.z);
       if (!paused()) hop = Math.max(0, hop - dt);
       player.animate(
         t,
         walking,
         !!near && hop > 0,
         config.reduced ? 0 : Math.sin((hop / 0.55) * Math.PI) * 0.45,
+        config.celebrate,
+        near && !walking
+          ? Math.sin(Math.atan2(near.x - pos.x, near.z - pos.z) - nav.heading)
+          : 0,
       );
       shadow.position.set(pos.x, 0.046, pos.z);
       town.clock.value = t;
+      town.vegetation?.update(pos, sun.position, tier, config.reduced, walking);
       town.detail(
         tier,
         near?.id,
@@ -448,12 +479,14 @@ export function mount(
           npc.root.rotation.y = -t;
           shade.position.set(npc.root.position.x, 0.046, npc.root.position.z);
         }
+        if (kit)
+          npc.root.position.y = floor(npc.root.position.x, npc.root.position.z);
         const wave = distance(pos, npc.root.position) < 3;
         if (i < 4)
           npc.root.rotation.y = wave ? Math.atan2(pos.x - x, pos.z - z) : 0;
         npc.animate(t, i >= 4, wave);
       });
-      const target = pos.clone();
+      target.copy(pos);
       target.z -= camera.aspect < 0.8 ? 2.35 : 1.25;
       if (walking && !config.reduced) {
         target.x += 0.64 * Math.sin(player.root.rotation.y);
@@ -467,25 +500,29 @@ export function mount(
         focus.z + radius * Math.cos(angle),
       );
       camera.lookAt(focus);
+      panel?.frame(camera, tier);
       camera.updateMatrixWorld();
       town.guestView.value.copy(pos);
       town.guestView.value.y += 0.94;
       town.guestView.value.applyMatrix4(camera.matrixWorldInverse);
-      const projected = pos
-        .clone()
-        .add(new T.Vector3(0, 2.1, 0))
-        .project(camera);
+      projected.copy(pos).add(offset).project(camera);
       label.style.left = 50 * (1 + projected.x) + "%";
       label.style.top = 50 * (1 - projected.y) + "%";
-      const count = config.reduced ? 0 : config.celebrate ? 360 : 24 << tier;
+      const count = config.reduced
+        ? 0
+        : (config.celebrate ? 360 : 24 << tier) * (kit?.params.particles ?? 1);
       dust.setDrawRange(0, count);
-      pollen.material.size = config.celebrate ? 0.19 : 0.07;
-      pollen.material.color.set(config.celebrate ? "#ffafb5" : "#ffef9b");
+      pollen.material.size = config.celebrate ? 0.19 : dark ? 0.11 : 0.07;
+      pollen.material.color.set(
+        config.celebrate ? "#ffafb5" : dark ? "#ffe867" : "#ffef9b",
+      );
       for (let i = 0; i < count; i++)
         coords.setXYZ(
           i,
           Math.sin(i * 91) * 10 + Math.sin(t + i),
-          8 - ((i * 4.71 + t * (config.celebrate ? 2 : 0.42)) % 8),
+          dark && !config.celebrate
+            ? 1.4 + Math.sin(i * 2.7 + t * 0.7)
+            : 8 - ((i * 4.71 + t * (config.celebrate ? 2 : 0.42)) % 8),
           Math.cos(i * 55) * 11,
         );
       coords.needsUpdate = true;
@@ -494,13 +531,16 @@ export function mount(
       if (post) post.render(scene);
       else renderer.render(scene, camera);
       if (process.env.NODE_ENV === "development") {
+        if (town.surfaces)
+          canvas.dataset.bake = String(Math.round(town.surfaces.ms));
+        canvas.dataset.tier = String(tier);
         canvas.dataset.calls = String(renderer.info.render.calls);
         canvas.dataset.triangles = String(renderer.info.render.triangles);
       }
       if (
         !paused() &&
         config.quality === "auto" &&
-        delta < 1 &&
+        delta < (kit ? 4 : 1) &&
         !document.hidden
       ) {
         elapsed += delta;
@@ -508,12 +548,17 @@ export function mount(
         if (elapsed > 4) {
           const fps = frames / elapsed;
           frames = elapsed = 0;
-          if (fps < 26) {
-            if (scale > 0.7) {
+          if (fps < (kit ? 29 : 26)) {
+            if (kit && tier === 2 && kit.params.ssgi) kit.params.ssgi = false;
+            else if (kit && tier === 2 && kit.params.bloom)
+              kit.params.bloom = 0;
+            else if (kit && kit.params.particles === 1)
+              kit.params.particles = 0.5;
+            else if (scale > 0.7) {
               scale *= 0.8;
               resize();
-            } else if (tier) quality(tier - 1);
-            else if (fps < 8 && !goal) {
+            } else if (tier) quality(tier - 1, true);
+            else if (fps < 8 && !nav.goal) {
               events.fail();
               return;
             }
@@ -525,13 +570,33 @@ export function mount(
   }
   frame = requestAnimationFrame(render);
   return {
+    ...(kit
+      ? {
+          warm: () =>
+            renderer.extensions.has("KHR_parallel_shader_compile")
+              ? renderer.compileAsync(scene, camera)
+              : renderer.compile(scene, camera),
+        }
+      : {}),
     update,
     dispose() {
       cancelAnimationFrame(frame);
       abort.abort();
       observer.disconnect();
+      if (!config.preview)
+        controls.resume = {
+          ...nav.pos,
+          heading: nav.heading,
+          angle,
+          zoom,
+          focusX: focus.x,
+          focusZ: focus.z,
+        };
       controls.walk = undefined;
       post?.dispose();
+      panel?.dispose();
+      indirect?.dispose();
+      env?.dispose();
       town.dispose();
       release(scene);
       release(preview);
