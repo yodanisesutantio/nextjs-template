@@ -1,52 +1,66 @@
-# Sketchbook
+# Sketchbook wedding invitation
 
-Use Node 24 with a persistent writable disk. Run `npm ci --legacy-peer-deps` and `npm run dev` here. Open [the invitation](http://localhost:3000/?to=Family%20and%20Friends). Use `npm run build` followed by `npm start` for production.
+Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. Open [the invitation](http://localhost:3000/?to=Sam%20%26%20Alex). The shipped example is a demo. It stores no replies on a server by default.
 
-## Personalize the invitation
+## Personalize
 
-Edit `SITE` and `wedding` in `data/site.ts`. The portraits, parents, venues, date and gift identifiers are examples. Replace them and check every destination before sharing. Use an ISO date, local 24-hour times, and a matching time zone, offset and abbreviation. The countdown uses the first event. Keep at least one event.
+Edit **data/site.ts** and replace files under **public/**. Names, family details, artwork, addresses, wishes, dates and gift accounts in the example are samples. Use your own before launch.
 
-- Set `SITE_URL` to the public origin before building. Replace `public/images/invitation.jpg` with a 1200 × 630 preview when changing names or date.
-- Gallery entries pair the basename of a WebP in `public/images/` with a caption. Empty the gallery or gifts array to omit that chapter.
-- Use an empty music path to omit audio. The automatic preview is silent. Choosing Open Invitation starts the waltz unless muted. The music button controls playback after opening.
-- Personalize a link with `?to=Clara%20and%20Family`. Append `#event` or `#rsvp` for direct access. Names in links are visible in browser history. They do not authenticate guests.
-- Enter Instagram and email values for links on the closing page.
+1. Set SITE.language to `en` or `id` and SITE.theme to `terracotta`, `sage`, `dusty-blue` or `plum`. The top-left menu lets guests switch between English and Bahasa Indonesia. The browser remembers their choice, overriding the default. For bilingual wording, pair each original phrase with its Indonesian translation in `wedding.indonesian`, including any line breaks. Unlisted phrases and guest wishes stay as written.
+2. Set wedding.names and wedding.date. Use YYYY-MM-DD and 24-hour HH:MM. Set zone to an IANA time zone such as Asia/Jakarta. Set timezone to its display label, such as WIB. Check the first event, which drives the countdown and ticket. Each event ends later the same day. An optional event date overrides the wedding date. An empty map uses a search for the venue and address.
+3. Keep at least one named person and one event. Copy an object in couple, events, story or gifts to add an entry. Each story object is a spread. Gallery pairs use the image filename without extension and a caption. Six photos fit per spread. Set story, gallery or gifts to [] to remove that chapter. Leave opening, voiceNote, music, livestream, dressCode.note, email or instagram empty to omit them. Use [] for dressCode.colors.
+4. Set maxGuests from 1 to 100. The optional deadline is inclusive through the last minute of that date in the wedding zone. Afterward, guests can still read the public wishes. Confirm all map links, downloadable calendars, contact details, media rights and account numbers before sharing.
 
-## Add a spread
-
-1. Put your artwork in `public/images/`.
-2. In `data/spreads.ts`, add an entry inside the `SPREADS` array. The array order controls the reading order. Keep at least one entry.
+Example event to add inside wedding.events
 
 ```ts
 {
-  title: "One more daisy",
-  leftImage: "/images/bouquet.webp",
-  left: "Clara bought daisies.\nEleven, to be exact.",
-  rightImage: "/images/flower-stall.webp",
-  right: "Leo had the twelfth.\nAnd the courage\nto say hello.",
+  name: "Family lunch", date: "2027-06-15", start: "12:00", end: "14:00",
+  doors: "11:45", venue: "Garden Terrace", address: "Jakarta", map: "",
 },
 ```
 
-Only `title` is required. The handwritten caption shows the title, location and date and announces changes to screen readers.
+Example spread to add inside wedding.story
 
-- For one continuous illustration, use a 2:1 image. The spine crosses its center. The older `spreadImage` field also works.
-- For separate square illustrations, use `leftImage` and `rightImage` and omit the full spread image. Pair each image with two or three short lines in `left` or `right`. Use `\n` for line breaks. White backgrounds blend into the paper.
-- Without an illustration, text is centered. Delete the sample text fields for artwork without labels.
+```ts
+{
+  title: "Our first walk",
+  left: "We got lost.", leftImage: "/images/walk.webp", leftAlt: "A couple by the lake",
+  right: "And found a picnic.", rightImage: "/images/basket.webp", rightAlt: "A picnic basket",
+},
+```
 
-## Navigation
+## Files to replace
 
-On a visit without a chapter link the closed book opens automatically, previews all enabled chapters and the four story spreads, and rests on Contents. Open Invitation skips the preview. During the preview, choose Skip intro, press Escape or choose a chapter. Reduced motion and direct chapter links bypass the preview.
+| Inside public | Recommendation |
+| --- | --- |
+| images/bride.webp, groom.webp | Square portraits, 1000 × 1000, under 250 KB each |
+| images/eleven.webp, flower-stall.webp, walk.webp, basket.webp, ring.webp, question.webp, letter.webp, dance.webp | Story art around 1200 px square, under 300 KB each. Use transparent or white edges for the paper blend |
+| images/first-meeting.webp, walk.webp, picnic.webp, proposal.webp, dance.webp, wedding.webp | Gallery images around 1600 × 1000, under 700 KB each. Some files are shared with story and closing pages |
+| images/share.webp | 1200 × 630 social preview. The title includes names and date |
+| images/bouquet.webp, sprig.webp, corner.webp | Cover and page decorations. Keep the existing aspect ratios |
+| music/waltz.mp3 | Optional licensed MP3, 96–128 kbps, ideally under 2 MB |
+| audio/greeting.mp3 | Optional recording. Add this file and set voiceNote to /audio/greeting.mp3 |
 
-Turn pages across chapters by tapping or dragging the book edges, swiping horizontally, using the arrow keys, or choosing the previous and next links. The ribbon jumps to RSVP. On mobile, each spread stacks its two sheets vertically.
+## RSVP choices
 
-## Replies and moderation
+Set environment variables before building. Restart development after changes. NEXT_PUBLIC values are visible in browsers. Never put a key, password or private URL in them.
 
-The API stores data in `.invitation/guests.sqlite`. Set `RSVP_DIR` to a private persistent directory outside the public tree for hosting. Use a single Node server with backups or replace `app/api/rsvp/route.ts` with shared storage before running multiple instances or using ephemeral hosting. Only names, public wishes, record IDs and timestamps are returned by the public endpoint. Attendance, party size and song choices remain private.
+- Leave `NEXT_PUBLIC_RSVP_ENDPOINT` unset for demo mode. Twenty sample wishes load four at a time. Additional batches simulate 1.5 seconds of latency. A new demo wish stays in the current browser page until refresh.
+- Set `NEXT_PUBLIC_RSVP_ENDPOINT=/api/rsvp` for the bundled Node SQLite route. Use a single persistent writable volume. Set `RSVP_DIR` to a private absolute directory outside public. The default is .invitation. Back up guests.sqlite. On the server run `node scripts/replies.mjs list`, `node scripts/replies.mjs hide 12` or `node scripts/replies.mjs show 12` with the same RSVP_DIR. Guest names and public messages are displayed to visitors. Keep the other fields private.
+- Or supply your own public HTTPS endpoint. Allow the invitation origin if cross-origin. GET with offset returns up to five newest-first records, using the fifth to detect more. Each record contains numeric id, name, message and created in Unix milliseconds. POST accepts JSON containing name, attendance (Yes, No or Unsure), guests, song, message, website (empty honeypot) and guestId. Return HTTP 2xx on success. Enforce the deadline, field limits, honeypot, throttling and moderation server-side. The bundled service has basic validation and a 15-second per-name throttle. Add infrastructure-level abuse protection for public launches.
 
-On the server, with the same `RSVP_DIR` as the app, run these commands after the first guestbook visit.
+An affirmative reply unlocks a downloadable PNG bookmark. The QR contains a random identifier. It is a keepsake with no check-in validation.
 
-- `node scripts/replies.mjs list` displays private replies.
-- `node scripts/replies.mjs hide 12` hides the wish with ID 12 while keeping its RSVP.
-- `node scripts/replies.mjs show 12` restores it.
+## Deploy and check
 
-Anyone with the link can submit. A hidden field and a short duplicate check discourage basic spam. Add host-level rate limiting for public campaigns.
+Set SITE_URL to the public HTTPS origin. Run `npm run lint`, `npm run build` and `npm start`. Deploy on a Node host. For ephemeral hosting use an external RSVP service. Keep the SQLite directory, .env files, local builds and guest records out of source packages.
+
+- **How do I invite one family?** Use `/?to=Sam%20%26%20Alex#event`. A direct link shows the cover first, then opens the chosen chapter. URL names are public and capped at 140 characters. They do not authenticate anyone.
+- **Why is the preview silent?** The automatic page tour is silent. Tapping Open Invitation starts music unless muted. Use the music control to change playback.
+- **How do I navigate?** Swipe, tap the edges or use arrows. Below 768 px the book shows one page at a time. Events and RSVP are always in the bottom bar. The flower records visits for the session.
+- **What should I check before sharing?** Test the smallest phones, Safari, large text, reduced motion, gallery gestures, ticket download and a real submission to your chosen service. Ask a guest unfamiliar with the design to find the venue and RSVP unaided.
+
+## Distribution
+
+Font license texts are in licenses/. The repository does not establish commercial redistribution rights for the supplied artwork and soundtrack. Confirm provenance or replace those assets before selling. Keep applicable third-party notices. The example release is for review, with no deployment or publication included.

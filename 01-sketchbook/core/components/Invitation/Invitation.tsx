@@ -1,4 +1,6 @@
 "use client";
+import { recall, remember } from "@/core/lib/session";
+import { useLanguage } from "./Language";
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Music, VolumeX, MapPin, CalendarPlus } from "lucide-react";
@@ -7,6 +9,8 @@ import { wedding as w, SITE } from "@/data/site";
 import Navbar from "../Navbar/Navbar";
 import Sketchbook from "../Sketchbook/Sketchbook";
 import Responses from "./Responses";
+import Margins from "./Margins";
+import Progress from "./Progress";
 import Gallery from "./Gallery";
 import "@fontsource/allura/latin-400.css";
 import "./invitation.css";
@@ -20,118 +24,91 @@ import {
 } from "@/data/chapters";
 import { usePageFlip } from "@/core/hooks/usePageFlip";
 import { SPREADS } from "@/data/spreads";
-const day = new Date(w.date + "T12:00:00" + w.offset);
-function date(options: Intl.DateTimeFormatOptions) {
-  return day.toLocaleDateString("en-GB", { ...options, timeZone: w.zone });
-}
+import { details } from "@/core/lib/derive";
+import { SaveDate } from "./Calendar";
 const numericDate = w.date.split("-").reverse().join(" . ");
-function Countdown() {
-  const [remaining, set] = useState<number | null>(null);
-  useEffect(() => {
-    const start = Date.parse(w.date + "T" + w.events[0].start + w.offset);
-    const timer = setInterval(update, 1000);
-    function update() {
-      const seconds = Math.max(0, Math.floor((start - Date.now()) / 1000));
-      set(seconds);
-      if (!seconds) clearInterval(timer);
-    }
-    update();
-    return () => clearInterval(timer);
-  }, []);
-  if (remaining === null) return null;
-  return (
-    <div className={`countdown`}>
-      {remaining
-        ? [
-            ["days", Math.floor(remaining / 86400)],
-            ["hours", Math.floor(remaining / 3600) % 24],
-            ["minutes", Math.floor(remaining / 60) % 60],
-            ["seconds", remaining % 60],
-          ].map(([label, n]) => (
-            <span key={label}>
-              <strong>{String(n).padStart(2, "0")}</strong> {label}
-            </span>
-          ))
-        : "The celebration has begun"}
-    </div>
-  );
-}
-
-function Events() {
+function Events({ part }: { part: number }) {
+  const { text, date, copy } = useLanguage();
   return (
     <>
-      {w.events.map((e) => {
-        const location = e.venue + ", " + e.address;
-        const utc = (time: string) =>
-          new Date(w.date + "T" + time + w.offset)
-            .toISOString()
-            .replace(/[-:]/g, "")
-            .split(".")[0] + "Z";
-        const calendar = new URLSearchParams({
-          action: "TEMPLATE",
-          text: w.names + " — " + e.name,
-          dates: utc(e.start) + "/" + utc(e.end),
-          location,
-          ctz: w.zone,
-        });
+      {w.events.slice(part * 2, part * 2 + 2).map((e, i) => {
+        const { map, calendar, ics } = details(e);
+        const format = (options: Intl.DateTimeFormatOptions) =>
+          date(options, e.date);
         return (
-          <section key={e.name} className={`event-page`}>
+          <section key={i} className={`event-page`}>
             <div className={`sprig`} />
             <h2>{e.name}</h2>
-            <small>{e.label}</small>
+            {e.label && <small>{copy(e.label)}</small>}
             <div className={`date-circle`}>
-              {date({ weekday: "short" })}
-              <b>{date({ day: "numeric" })}</b>
-              {date({ month: "short", year: "numeric" })}
+              {format({ weekday: "short" })}
+              <b>{format({ day: "numeric" })}</b>
+              {format({ month: "short", year: "numeric" })}
             </div>
             <strong>
               {e.start} – {e.end} {w.timezone}
             </strong>
-            <em>Doors open at {e.doors}</em>
+            {e.doors && (
+              <em>
+                {text("Doors open at")} {e.doors}
+              </em>
+            )}
             <div className={`flourish`}>♡</div>
             <strong>{e.venue}</strong>
-            <p>{e.address}</p>
+            {e.address && <p>{e.address}</p>}
             <div className={`actions`}>
-              <a
-                target={`_blank`}
-                rel={`noreferrer`}
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`}
-              >
+              <a target={`_blank`} rel={`noreferrer`} href={map}>
                 <MapPin />
-                View Map
+                {text("View Map")}
               </a>
               <a
                 className={`rust`}
                 target={`_blank`}
                 rel={`noreferrer`}
-                href={`https://calendar.google.com/calendar/render?${calendar}`}
+                href={calendar}
               >
                 <CalendarPlus />
-                Add to Calendar
+                {text("Add to Calendar")}
+              </a>
+              <a href={ics} download={`event.ics`}>
+                .ics
               </a>
             </div>
           </section>
         );
       })}
+      {part * 2 + 1 >= w.events.length && (
+        <section>
+          <h2>{w.names}</h2>
+          <p>{date({ dateStyle: "full" }, w.events[part * 2].date)}</p>
+          <div className={`sprig`} />
+        </section>
+      )}
     </>
   );
 }
 
 function Gifts() {
+  const { text, copy } = useLanguage();
   const [open, setOpen] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<string | null>();
   return (
     <>
       <section>
-        <h2>With love</h2>
+        <h2>{text("With love")}</h2>
         <p>
-          Your presence is our favorite gift. If you’d like to give something
-          more, you can open the envelope.
+          {text(
+            "Your presence is our favorite gift. If you’d like to give something more, you can open the envelope.",
+          )}
         </p>
         <button
           className={`letter`}
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            setOpen(!open);
+            if (!open && matchMedia("(max-width:767px)").matches)
+              window.dispatchEvent(new Event("gift-open"));
+          }}
         >
           <Image
             src={`/images/letter.webp`}
@@ -139,14 +116,14 @@ function Gifts() {
             width={200}
             height={200}
           />
-          {open ? "Close" : "Open"} envelope
+          {open ? text("Close envelope") : text("Open envelope")}
         </button>
       </section>
       <section>
         {open ? (
           w.gifts.map((g) => (
             <div className={`gift`} key={g.label}>
-              <small>{g.label}</small>
+              <small>{copy(g.label)}</small>
               <p>{g.holder}</p>
               <strong>{g.number}</strong>{" "}
               <button
@@ -154,13 +131,13 @@ function Gifts() {
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(g.number);
-                    setNotice(g.label + " copied");
+                    setNotice(g.label);
                   } catch {
-                    setNotice("Please select and copy the number above.");
+                    setNotice(null);
                   }
                 }}
               >
-                Copy
+                {text("Copy")}
               </button>
             </div>
           ))
@@ -170,17 +147,25 @@ function Gifts() {
             <h2>{w.names}</h2>
           </>
         )}
-        <p role={`status`}>{open && notice}</p>
+        <p role={`status`}>
+          {open &&
+            notice !== undefined &&
+            (notice === null
+              ? text("Please select and copy the number above.")
+              : copy(notice) + text(" copied"))}
+        </p>
       </section>
     </>
   );
 }
 
 export default function Invitation() {
+  const { text, date, copy } = useLanguage();
   const [phase, setPhase] = useState<
     "closed" | "opening" | "preview" | "reading"
   >("closed");
   const preview = phase === "preview";
+  const destination = useRef(0);
   const skipTour = useRef(false);
   const opening = phase === "opening";
   const book = usePageFlip(phase === "reading", preview, () =>
@@ -204,28 +189,34 @@ export default function Invitation() {
       else if (skipTour.current) return;
       clearTimeout(timer);
       const hash = location.hash.slice(1) as Chapter;
-      if (links.includes(hash)) {
-        jump(chapterStart(hash));
-        setPhase("reading");
-      } else if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        jump(0);
+      destination.current = links.includes(hash) ? chapterStart(hash) : 0;
+      if (event && links.includes(hash)) {
+        jump(destination.current);
         setPhase("reading");
       } else {
         jump(0);
         setPhase("closed");
-        timer = window.setTimeout(
-          () => setPhase((value) => (value === "closed" ? "opening" : value)),
-          1800,
-        );
+        if (
+          !links.includes(hash) &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          timer = window.setTimeout(
+            () => setPhase((value) => (value === "closed" ? "opening" : value)),
+            3200,
+          );
+        }
       }
       window.scrollTo(0, 0);
     }
     const frame = requestAnimationFrame(() => {
       setGuest(
-        new URLSearchParams(location.search).get("to")?.trim().slice(0, 140) ||
-          "",
+        new URLSearchParams(location.search)
+          .get("to")
+          ?.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "")
+          .trim()
+          .slice(0, 140) || "",
       );
-      setMuted(sessionStorage.getItem("quiet") === "yes");
+      setMuted(recall("quiet") === "yes");
       sync();
     });
     window.addEventListener("hashchange", sync);
@@ -278,21 +269,69 @@ export default function Invitation() {
   function enter() {
     if (!muted) play();
     skipTour.current = true;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) finish(0);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+      finish(destination.current);
     else setPhase("opening");
   }
+  useEffect(() => {
+    if (chapter !== "gift") return;
+    const reveal = () => turn("next");
+    window.addEventListener("gift-open", reveal);
+    return () => window.removeEventListener("gift-open", reveal);
+  }, [chapter, turn]);
+  useEffect(() => {
+    if (phase !== "reading" || index !== 0 || recall("peel")) return;
+    const edge = document.querySelector(".chapter-contents .edge:last-of-type");
+    if (edge) {
+      edge.classList.add("show-peel");
+      remember("peel", "1");
+      return () => edge.classList.remove("show-peel");
+    }
+  }, [phase, index]);
+  const upcoming = SPREADS[pages[index + 1]?.story];
   const previous = pages[(index + pages.length - 1) % pages.length];
   const next = pages[(index + 1) % pages.length];
   function label(page: typeof next) {
-    return page.story >= 0 ? SPREADS[page.story].title : chapters[page.chapter];
+    return page.story >= 0
+      ? copy(SPREADS[page.story].title)
+      : text(chapters[page.chapter]);
   }
   return (
     <div
       className={`journal invitation ${chapter ? "chapter-" + chapter : "closed"}`}
     >
+      {phase === "reading" && upcoming && (
+        <div hidden aria-hidden={true}>
+          {[
+            upcoming.leftImage,
+            upcoming.rightImage,
+            upcoming.image || upcoming.spreadImage,
+          ].map(
+            (src, i) =>
+              src && (
+                <Image
+                  key={i}
+                  src={src}
+                  alt={``}
+                  width={540}
+                  height={540}
+                  loading={`eager`}
+                  fetchPriority={`low`}
+                  sizes={
+                    i === 2
+                      ? "min(100vw, 1080px)"
+                      : "(max-width: 767px) 90vw, min(50vw, 540px)"
+                  }
+                />
+              ),
+          )}
+        </div>
+      )}
       <Navbar
         title={
-          chapter && chapter !== "contents" ? chapters[chapter] : SITE.name
+          chapter && chapter !== "contents"
+            ? text(chapters[chapter])
+            : SITE.name
         }
       />
       {w.music && (
@@ -310,16 +349,16 @@ export default function Invitation() {
             aria-label={
               chapter
                 ? playing
-                  ? "Mute music"
-                  : "Play music"
+                  ? text("Mute music")
+                  : text("Play music")
                 : muted
-                  ? "Enable music on open"
-                  : "Mute music on open"
+                  ? text("Enable music on open")
+                  : text("Mute music on open")
             }
             onClick={() => {
               const quiet = chapter ? playing : !muted;
               setMuted(quiet);
-              sessionStorage.setItem("quiet", quiet ? "yes" : "no");
+              remember("quiet", quiet ? "yes" : "no");
               if (quiet) audio.current?.pause();
               else if (chapter) play();
             }}
@@ -328,6 +367,7 @@ export default function Invitation() {
           </button>
         </>
       )}
+      {phase === "reading" && <Margins />}
       <main
         data-phase={phase}
         onClick={(event) => {
@@ -340,11 +380,28 @@ export default function Invitation() {
           event.preventDefault();
           const to = chapterStart(id);
           if (preview) finish(to);
-          else if (!flip && to !== index)
+          else if (!flip && (to !== index || book.right))
             turn(to > index ? "next" : "prev", to);
         }}
       >
-        <nav aria-label={`Chapters`}>
+        <nav aria-label={text("Chapters")}>
+          <Progress chapter={phase === "reading" ? chapter : null} />
+          <select
+            className={`chapter-menu`}
+            aria-label={text("Chapters")}
+            value={chapter || "contents"}
+            onChange={(event) => {
+              const to = chapterStart(event.target.value as Chapter);
+              if (preview) finish(to);
+              else if (!flip) turn(to > index ? "next" : "prev", to);
+            }}
+          >
+            {links.map((id) => (
+              <option key={id} value={id}>
+                {text(chapters[id])}
+              </option>
+            ))}
+          </select>
           {links.map((id) => (
             <a
               key={id}
@@ -353,14 +410,14 @@ export default function Invitation() {
             >
               {(
                 {
-                  couple: "Couple",
-                  event: "Events",
+                  couple: text("Couple"),
+                  story: text("Story"),
+                  save: text("Date"),
                   rsvp: "RSVP",
-                  story: "Story",
-                  closing: "Closing",
-                  gift: "Gift",
-                } as Record<string, string>
-              )[id] || chapters[id]}
+                  gift: text("Gift"),
+                  closing: text("Closing"),
+                } as Partial<Record<Chapter, string>>
+              )[id] || text(chapters[id])}
             </a>
           ))}
         </nav>
@@ -371,7 +428,8 @@ export default function Invitation() {
                 className={`cover-board`}
                 onAnimationEnd={(event) => {
                   if (opening && event.animationName === "open-cover") {
-                    setPhase(skipTour.current ? "reading" : "preview");
+                    if (skipTour.current) finish(destination.current);
+                    else setPhase("preview");
                   }
                 }}
               >
@@ -379,45 +437,54 @@ export default function Invitation() {
                 <h2>{w.names}</h2>
                 <div className={`flourish`}>♡</div>
                 <div className={`cover-date`}>{numericDate}</div>
-                <div className={`guest`}>
-                  <small>Dear</small>
-                  <span>{guest || w.greeting}</span>
-                </div>
+                {(guest || copy(w.greeting)) && (
+                  <div className={`guest`}>
+                    <small>{text("Dear")}</small>
+                    <span key={guest}>{guest || copy(w.greeting)}</span>
+                  </div>
+                )}
                 <button className={`rust`} onClick={enter}>
-                  Open Invitation <ArrowRight />
+                  {text("Open Invitation")} <ArrowRight />
                 </button>
-                <small>A love story in pages</small>
+                <small>{text("A love story in pages")}</small>
               </div>
               <span className={`note`}>
-                our story
+                {text("our story")}
                 <br />
-                begins here ↙
+                {text("begins here ↙")}
               </span>
             </div>
           )}
           <Sketchbook
             book={book}
             preview={phase !== "reading"}
-            renderChapter={(id) => <ChapterPages chapter={id} guest={guest} />}
+            renderChapter={(id, part) => (
+              <ChapterPages chapter={id} part={part} guest={guest} />
+            )}
           />
         </div>
-        {!preview && chapter === "event" && <Countdown />}
+
         {preview && (
           <button
             type={`button`}
             className={`skip-preview`}
             onClick={() => finish(0)}
           >
-            Skip intro
+            {text("Skip intro")}
           </button>
         )}
         {phase === "reading" && (
           <footer>
             <button type={`button`} onClick={() => turn("prev")}>
-              ← {label(previous)}
+              ← <span className={`wide-label`}>{label(previous)}</span>
+              <span className={`mobile-label`}>{text("Back")}</span>
             </button>
+            <span className={`mobile-label`}>
+              {index * 2 + (book.right ? 2 : 1)} / {pages.length * 2}
+            </span>
             <button type={`button`} onClick={() => turn("next")}>
-              {label(next)} →
+              <span className={`wide-label`}>{label(next)}</span>
+              <span className={`mobile-label`}>{text("Next")}</span> →
             </button>
           </footer>
         )}
@@ -431,7 +498,16 @@ export default function Invitation() {
   );
 }
 
-function ChapterPages({ chapter, guest }: { chapter: Chapter; guest: string }) {
+function ChapterPages({
+  chapter,
+  guest,
+  part,
+}: {
+  chapter: Chapter;
+  guest: string;
+  part: number;
+}) {
+  const { text, date, copy } = useLanguage();
   return (
     <>
       {" "}
@@ -439,22 +515,29 @@ function ChapterPages({ chapter, guest }: { chapter: Chapter; guest: string }) {
         <>
           <section>
             <div className={`sprig`} />
-            <small>With love, from</small>
+            <small>{text("With love, from")}</small>
             <h2>{w.names}</h2>
-            <p>{w.invitation}</p>
+            {w.opening && <em>{copy(w.opening)}</em>}
+            {w.invitation && <p>{copy(w.invitation)}</p>}
+            {w.voiceNote && (
+              <audio controls preload={`none`} src={w.voiceNote} />
+            )}
             <div className={`flourish`}>♡</div>
             <strong>{date({ dateStyle: "full" })}</strong>
-            <a className={`rust`} href={`#story`}>
-              Read our story <ArrowRight />
+            <a className={`rust`} href={`#${links[1]}`}>
+              {w.story.length
+                ? text("Read our story")
+                : text(chapters[links[1]])}{" "}
+              <ArrowRight />
             </a>
           </section>
           <section>
-            <h2>Contents</h2>
+            <h2>{text("Contents")}</h2>
             <div className={`index-list`}>
               {links.slice(1).map((id, i) => (
                 <a key={id} href={`#${id}`}>
-                  <small>0{i + 1}</small>
-                  {chapters[id]}
+                  <small>{String(i + 1).padStart(2, "0")}</small>
+                  {text(chapters[id])}
                   <ArrowRight />
                 </a>
               ))}
@@ -463,24 +546,33 @@ function ChapterPages({ chapter, guest }: { chapter: Chapter; guest: string }) {
         </>
       )}
       {chapter === "couple" &&
-        w.couple.map((person) => (
-          <section key={person.role}>
-            <small>— {person.role} —</small>
-            <div className={`portrait`}>
-              <Image
-                src={person.image}
-                width={480}
-                height={480}
-                alt={person.name}
-              />
-            </div>
+        w.couple.slice(part * 2, part * 2 + 2).map((person, i) => (
+          <section key={i}>
+            {person.role && <small>— {copy(person.role)} —</small>}
+            {person.image && (
+              <div className={`portrait`}>
+                <Image
+                  src={person.image}
+                  width={480}
+                  height={480}
+                  alt={person.name}
+                />
+              </div>
+            )}
             <h2>{person.name}</h2>
-            <small>{person.relation}</small>
-            <p>{person.parents}</p>
+            {person.relation && <small>{copy(person.relation)}</small>}
+            {person.parents && <p>{person.parents}</p>}
           </section>
         ))}
-      {chapter === "event" && <Events />}
-      {chapter === "gallery" && <Gallery />}
+      {chapter === "couple" && part * 2 + 1 >= w.couple.length && (
+        <section>
+          <div className={`sprig`} />
+          <h2>{w.names}</h2>
+        </section>
+      )}
+      {chapter === "save" && <SaveDate />}
+      {chapter === "event" && <Events part={part} />}
+      {chapter === "gallery" && <Gallery part={part} key={part} />}
       {chapter === "rsvp" && <Responses guest={guest} />}
       {chapter === "gift" && <Gifts />}
       {chapter === "closing" && (
@@ -490,18 +582,21 @@ function ChapterPages({ chapter, guest }: { chapter: Chapter; guest: string }) {
               src={`/images/dance.webp`}
               width={320}
               height={320}
-              alt={`The newlyweds dancing`}
+              alt={text("The newlyweds dancing")}
             />
           </section>
           <section>
-            <h2>Thank you</h2>
-            <p>{w.thanks}</p>
+            <h2>{text("Thank you")}</h2>
+            {w.thanks && <p>{copy(w.thanks)}</p>}
+            <span className={`daisy-sketch`} aria-hidden={true}>
+              ❀
+            </span>
             <div className={`flourish`}>♡</div>
             <h2>{w.names}</h2>
-            <a href={`#contents`}>Back to contents</a>
+            <a href={`#contents`}>{text("Back to contents")}</a>
             {SITE.instagram && <a href={SITE.instagram}>Instagram</a>}
             {SITE.email && <a href={`mailto:${SITE.email}`}>Email</a>}
-            <small>Made with Sketchbook</small>
+            <small>{text("Made with Sketchbook")}</small>
           </section>
         </>
       )}

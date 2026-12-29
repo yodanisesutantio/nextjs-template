@@ -1,12 +1,14 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
+import { useLanguage } from "@/core/components/Invitation/Language";
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import { SITE } from "@/data/site";
-import { Moon, Sun, SunMoon, Heart } from "lucide-react";
+import { Moon, Sun, SunMoon, Globe2, ChevronDown } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
 export default function Navbar({ title = SITE.name }: { title?: string }) {
+  const { text, language, choose } = useLanguage();
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -16,10 +18,28 @@ export default function Navbar({ title = SITE.name }: { title?: string }) {
 
   return (
     <header className={`masthead`}>
-      <span className={`place`}>
-        <Heart size={15} />
-        {title === SITE.name ? SITE.collection : title}
-      </span>
+      <label className={`language-picker`}>
+        <Globe2 size={16} aria-hidden={true} />
+        <span aria-hidden={true} className={`language-name`}>
+          {language === "en" ? "English" : "Bahasa Indonesia"}
+        </span>
+        <span aria-hidden={true} className={`language-code`}>
+          {language.toUpperCase()}
+        </span>
+        <ChevronDown size={14} aria-hidden={true} />
+        <select
+          aria-label={text("Language")}
+          value={language}
+          onChange={(e) => choose(e.target.value === "id" ? "id" : "en")}
+        >
+          <option lang={`en`} value={`en`}>
+            English
+          </option>
+          <option lang={`id`} value={`id`}>
+            Bahasa Indonesia
+          </option>
+        </select>
+      </label>
       <h1 aria-label={title}>
         {title === "Sketchbook" ? (
           <svg
@@ -48,7 +68,7 @@ export default function Navbar({ title = SITE.name }: { title?: string }) {
         </svg>
       </h1>
       <button
-        aria-label={`Toggle color theme`}
+        aria-label={text("Toggle color theme")}
         type={`button`}
         onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
         className={`ink-button justify-self-end`}

@@ -1,3 +1,4 @@
+import { deadline } from "@/core/lib/derive";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { wedding } from "@/data/site";
@@ -12,6 +13,8 @@ function database() {
   return db;
 }
 export async function GET(request: Request) {
+  if (process.env.NEXT_PUBLIC_RSVP_ENDPOINT !== "/api/rsvp")
+    return new Response(null, { status: 404 });
   const offset = Math.max(
     0,
     parseInt(new URL(request.url).searchParams.get("offset") || "0") || 0,
@@ -31,12 +34,22 @@ export async function GET(request: Request) {
   }
 }
 export async function POST(req: Request) {
+  if (process.env.NEXT_PUBLIC_RSVP_ENDPOINT !== "/api/rsvp")
+    return new Response(null, { status: 404 });
   if (
     !req.headers.get("content-type")?.includes("application/json") ||
     Number(req.headers.get("content-length")) > 8192
   )
     return new Response(null, { status: 400 });
-  const body = await req.json().catch(() => null);
+  if (Date.now() >= deadline) return new Response(null, { status: 403 });
+  const raw = await req.text();
+  if (raw.length > 8192) return new Response(null, { status: 413 });
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return new Response(null, { status: 400 });
+  }
   if (
     !body ||
     body.website ||

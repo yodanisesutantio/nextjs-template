@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/core/components/Invitation/Language";
 
 import { useRef, type ReactNode, type CSSProperties } from "react";
 import { PageTour, usePageTour } from "./PageTour";
@@ -10,10 +11,11 @@ import { FoldingLeaf, Page } from "./FoldingLeaf";
 type Props = {
   book: ReturnType<typeof usePageFlip>;
   preview: boolean;
-  renderChapter: (chapter: Chapter) => ReactNode;
+  renderChapter: (chapter: Chapter, part: number) => ReactNode;
 };
 
 export default function Sketchbook({ book, preview, renderChapter }: Props) {
+  const { text, copy } = useLanguage();
   const { index, flip: activeFlip, turn, grab, track } = book;
   const tour = usePageTour();
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -34,8 +36,13 @@ export default function Sketchbook({ book, preview, renderChapter }: Props) {
   const next = flip?.direction !== "prev";
   const bend = Math.sin(Math.PI * progress);
   const story = SPREADS[current.story];
-  const titleOnPage = story?.leftImage && story.left && !story.image && !story.spreadImage;
-  const caption = [titleOnPage ? null : story?.title, story?.location, story?.date]
+  const titleOnPage =
+    story?.leftImage && story.left && !story.image && !story.spreadImage;
+  const caption = [
+    titleOnPage || !story ? null : copy(story.title),
+    story?.location,
+    story?.date,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -43,6 +50,7 @@ export default function Sketchbook({ book, preview, renderChapter }: Props) {
     <>
       <div
         className={`spread binding journal-book`}
+        data-side={book.right ? "right" : "left"}
         data-turn={flip?.direction}
         style={
           {
@@ -57,7 +65,7 @@ export default function Sketchbook({ book, preview, renderChapter }: Props) {
             preview ||
             e.touches.length !== 1 ||
             (e.target as HTMLElement).closest(
-              "button,a,input,select,textarea,label,dialog,.edge,.wishes",
+              "button,a,input,select,textarea,label,dialog,.edge,.wishes,canvas,audio",
             )
           )
             return;
@@ -83,7 +91,7 @@ export default function Sketchbook({ book, preview, renderChapter }: Props) {
               inert={preview || i !== index}
             >
               {page.story < 0
-                ? renderChapter(page.chapter)
+                ? renderChapter(page.chapter, page.part)
                 : (["left", "right"] as const).map((side) => (
                     <section key={side} className={`story-page`}>
                       <Page side={side} spread={SPREADS[page.story]} />
@@ -109,7 +117,11 @@ export default function Sketchbook({ book, preview, renderChapter }: Props) {
             <div
               key={direction}
               role={`group`}
-              aria-label={`Drag to turn to the ${direction === "prev" ? "previous" : "next"} spread`}
+              aria-label={
+                direction === "prev"
+                  ? text("Previous spread")
+                  : text("Next spread")
+              }
               className={`edge absolute inset-y-0 z-10 touch-none select-none cursor-grab active:cursor-grabbing ${direction === "prev" ? "left-0" : "right-0"}`}
               onPointerDown={(event) => grab(event, direction)}
               onPointerMove={track}
@@ -122,7 +134,9 @@ export default function Sketchbook({ book, preview, renderChapter }: Props) {
           <a
             className={`bookmark`}
             aria-label={
-              current.chapter === "rsvp" ? "Contents" : "Jump to RSVP"
+              current.chapter === "rsvp"
+                ? text("Contents")
+                : text("Jump to RSVP")
             }
             href={current.chapter === "rsvp" ? "#contents" : "#rsvp"}
           />
@@ -137,7 +151,7 @@ export default function Sketchbook({ book, preview, renderChapter }: Props) {
             </span>
             {caption && <p>{caption}</p>}
           </div>
-          <p className={`hint`}>Drag a page edge or use ← →</p>
+          <p className={`hint`}>{text("Drag a page edge or use ← →")}</p>
         </>
       )}
       {!preview && (

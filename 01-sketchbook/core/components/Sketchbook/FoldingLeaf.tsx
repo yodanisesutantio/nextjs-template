@@ -1,3 +1,4 @@
+import { useLanguage } from "@/core/components/Invitation/Language";
 import { useLayoutEffect, useRef } from "react";
 import Image from "next/image";
 import { SPREADS, type Spread } from "@/data/spreads";
@@ -12,6 +13,7 @@ export function Page({
   side: "left" | "right";
   bend?: number;
 }) {
+  const { copy } = useLanguage();
   const left = side === "left";
   const art = spread.image || spread.spreadImage;
   const image = art || spread[left ? "leftImage" : "rightImage"];
@@ -24,7 +26,7 @@ export function Page({
       {story && (
         <>
           <div className={`story-frame`} aria-hidden={true} />
-          {left && <h3 className={`story-title`}>{spread.title}</h3>}
+          {left && <h3 className={`story-title`}>{copy(spread.title)}</h3>}
         </>
       )}
       <small className={`page-no ${side}`}>
@@ -41,11 +43,15 @@ export function Page({
           <Image
             loading={`eager`}
             fill
-            alt={spread[left ? "leftAlt" : "rightAlt"] ?? spread.title}
+            alt={copy(spread[left ? "leftAlt" : "rightAlt"] ?? spread.title)}
             src={image}
             draggable={false}
             className={story ? `object-contain` : `object-cover`}
-            sizes={art ? "min(100vw, 1080px)" : "min(50vw, 540px)"}
+            sizes={
+              art
+                ? "min(100vw, 1080px)"
+                : "(max-width: 767px) 90vw, min(50vw, 540px)"
+            }
           />
         </div>
       )}
@@ -60,8 +66,8 @@ export function Page({
           <span
             className={`${image && !story ? "rounded bg-[#fff9eb]/90 px-2 py-1" : ""}`}
           >
-            {spread[side]
-              ?.split(/(Eleven|twelfth)/)
+            {copy(spread[side])
+              .split(/(Eleven|twelfth|Sebelas|kedua belas)/)
               .map((word, i) => (i % 2 ? <u key={i}>{word}</u> : word))}
           </span>
         </div>
@@ -82,9 +88,11 @@ function ChapterSlice({ back, left }: { back: boolean; left: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const host = ref.current!;
-    const source = host.closest(".spread")?.querySelector(
-      `.pair[data-face="${back ? "back" : "front"}"] > section:${left ? "first" : "last"}-of-type`,
-    );
+    const source = host
+      .closest(".spread")
+      ?.querySelector(
+        `.pair[data-face="${back ? "back" : "front"}"] > section:${left ? "first" : "last"}-of-type`,
+      );
     if (!source || !host.offsetWidth) return;
     const copy = source.cloneNode(true) as HTMLElement;
     copy.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
@@ -96,7 +104,13 @@ function ChapterSlice({ back, left }: { back: boolean; left: boolean }) {
     });
     return () => host.replaceChildren();
   }, [back, left]);
-  return <div ref={ref} inert className={`chapter-slice ${left ? "left" : "right"}`} />;
+  return (
+    <div
+      ref={ref}
+      inert
+      className={`chapter-slice ${left ? "left" : "right"}`}
+    />
+  );
 }
 
 const sections = 16;
@@ -150,7 +164,11 @@ export function FoldingLeaf({ flip }: { flip: Flip }) {
                     style={{ [left ? "right" : "left"]: `${-i * step}cqw` }}
                   >
                     {spread ? (
-                      <Page side={left ? "left" : "right"} spread={spread} bend={lift} />
+                      <Page
+                        side={left ? "left" : "right"}
+                        spread={spread}
+                        bend={lift}
+                      />
                     ) : (
                       <ChapterSlice back={back} left={left} />
                     )}

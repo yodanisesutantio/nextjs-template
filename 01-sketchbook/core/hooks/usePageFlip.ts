@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useState,
   useEffect,
   useLayoutEffect,
   useReducer,
@@ -93,6 +94,34 @@ export function usePageFlip(
   const drag = useRef<Drag | null>(null);
   const settling = flip?.mode === "settling";
   const progress = flip?.progress ?? 0;
+  const [right, setRight] = useState(false);
+  const jump = useCallback((index: number) => {
+    drag.current = null;
+    setRight(false);
+    dispatch({ type: "jump", index });
+  }, []);
+  const turn = useCallback(
+    (direction: Direction, to?: number) => {
+      if (flip) return;
+      if (enabled && matchMedia("(max-width:767px)").matches) {
+        const forward = direction === "next";
+        if (to !== undefined) jump(to);
+        else {
+          if (forward === right)
+            dispatch({
+              type: "jump",
+              index: (index + (forward ? 1 : -1) + pages.length) % pages.length,
+            });
+          setRight(!right);
+        }
+        window.scrollTo(0, 0);
+        return;
+      }
+      setRight(false);
+      dispatch({ type: "turn", direction, to });
+    },
+    [enabled, index, right, flip, jump],
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -110,15 +139,11 @@ export function usePageFlip(
       if (pages.length < 2) return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
-      if (!event.repeat)
-        dispatch({
-          type: "turn",
-          direction: event.key === "ArrowLeft" ? "prev" : "next",
-        });
+      if (!event.repeat) turn(event.key === "ArrowLeft" ? "prev" : "next");
     }
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [enabled]);
+  }, [enabled, turn]);
 
   useLayoutEffect(() => {
     if (!settling) return;
@@ -144,7 +169,9 @@ export function usePageFlip(
     function tick(now: number) {
       const t = Math.max(0, (now - start) / duration);
       if (t >= 1) return finish();
-      const eased = preview ? t * (1 + 0.45 * t * (1 - t)) : t * t * (3 - 2 * t);
+      const eased = preview
+        ? t * (1 + 0.45 * t * (1 - t))
+        : t * t * (3 - 2 * t);
       dispatch({ type: "frame", progress: progress + distance * eased });
       frame = requestAnimationFrame(tick);
     }
@@ -174,7 +201,8 @@ export function usePageFlip(
       velocity: 0,
       moved: false,
     };
-    dispatch({ type: "grab", direction });
+    if (!matchMedia("(max-width:767px)").matches)
+      dispatch({ type: "grab", direction });
   }
 
   function track(event: PointerEvent<HTMLDivElement>) {
@@ -192,6 +220,17 @@ export function usePageFlip(
       d.lastX = x;
       d.lastTime = event.timeStamp;
     } else if (dt > 80) d.velocity = 0;
+    if (matchMedia("(max-width:767px)").matches) {
+      if (end) {
+        drag.current = null;
+        if (
+          event.type === "pointerup" &&
+          (!d.moved || (x - d.startX) * d.sign > 30)
+        )
+          turn(d.sign < 0 ? "next" : "prev");
+      }
+      return;
+    }
     const value = Math.min(1, Math.max(0, (d.sign * (x - d.startX)) / d.width));
     if (end) {
       drag.current = null;
@@ -204,13 +243,5 @@ export function usePageFlip(
       dispatch({ type: "move", progress: value });
   }
 
-  const jump = useCallback((index: number) => {
-    drag.current = null;
-    dispatch({ type: "jump", index });
-  }, []);
-  const turn = useCallback((direction: Direction, to?: number) => {
-    dispatch({ type: "turn", direction, to });
-  }, []);
-
-  return { index, flip, grab, track, turn, jump };
+  return { index, right, flip, grab, track, turn, jump };
 }

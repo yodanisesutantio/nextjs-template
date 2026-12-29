@@ -1,27 +1,36 @@
 import { wedding as w } from "./site";
-import { SPREADS } from "./spreads";
-
 export const chapters = {
   contents: "Contents",
   story: "Our Story",
   couple: "The Bride & Groom",
-  event: "Save the Date",
+  save: "Save the Date",
+  event: "Events",
   gallery: "Gallery",
   rsvp: "RSVP & Wishes",
   gift: "Wedding Gift",
   closing: "Thank You",
-};
+} as const;
 export type Chapter = keyof typeof chapters;
+const counts: Record<Chapter, number> = {
+  contents: 1,
+  story: w.story.length,
+  couple: Math.ceil(w.couple.length / 2),
+  save: 1,
+  event: Math.ceil(w.events.length / 2),
+  gallery: Math.ceil(w.gallery.length / 6),
+  rsvp: 1,
+  gift: Number(!!w.gifts.length),
+  closing: 1,
+};
 export const links = (Object.keys(chapters) as Chapter[]).filter(
-  (id) =>
-    (id !== "gift" || w.gifts.length > 0) &&
-    (id !== "gallery" || w.gallery.length > 0),
+  (id) => counts[id],
 );
-
-export const pages = links.flatMap<{chapter: Chapter; story: number}>((chapter) =>
-  chapter === "story"
-    ? SPREADS.map((_, story) => ({ chapter, story }))
-    : [{ chapter, story: -1 }],
+export const pages = links.flatMap((chapter) =>
+  Array.from({ length: counts[chapter] }, (_, part) => ({
+    chapter,
+    part,
+    story: chapter === "story" ? part : -1,
+  })),
 );
 export function chapterStart(chapter: Chapter) {
   return pages.findIndex((page) => page.chapter === chapter);

@@ -1,31 +1,20 @@
+import { text } from "@/core/lib/i18n";
 import { SITE, wedding } from "@/data/site";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Indie_Flower } from "next/font/google";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@fontsource/indie-flower/latin-400.css";
 import "./globals.css";
 import { ThemeProvider } from "next-themes";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const indieFlower = Indie_Flower({
-  variable: "--font-indie-flower",
-  subsets: ["latin"],
-  weight: "400",
-});
-
 export const metadata: Metadata = {
-  title: wedding.names + " · Wedding Invitation",
+  title:
+    wedding.names + " · " + text("Wedding Invitation") + " · " + wedding.date,
   openGraph: {
-    title: wedding.names + " · Wedding Invitation",
+    title:
+      wedding.names + " · " + text("Wedding Invitation") + " · " + wedding.date,
     description: SITE.description,
-    images: ["/images/invitation.jpg"],
+    images: ["/images/share.webp"],
   },
   metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
   description: SITE.description,
@@ -34,10 +23,19 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang={`en`}
-      className={`${geistSans.variable} ${geistMono.variable} ${indieFlower.variable} h-full antialiased`}
+      lang={SITE.language}
+      data-color={SITE.theme}
+      className={`h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <link
+          rel={`preload`}
+          href={`/images/sprig.webp`}
+          as={`image`}
+          fetchPriority={`high`}
+        />
+      </head>
       <body className={`min-h-full flex flex-col`}>
         <ThemeProvider attribute={`class`} defaultTheme={`system`} enableSystem>
           {children}

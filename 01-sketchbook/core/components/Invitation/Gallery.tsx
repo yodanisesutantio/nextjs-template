@@ -1,37 +1,65 @@
+import { useLanguage } from "./Language";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { wedding } from "@/data/site";
 
-export default function Gallery() {
+export default function Gallery({ part }: { part: number }) {
+  const { text, copy } = useLanguage();
   const photos = wedding.gallery;
+  const prints = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const spread = prints.current?.closest(".spread");
+    if (!spread) return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries)
+        if (entry.isIntersecting) {
+          entry.target.classList.add("developed");
+          observer.unobserve(entry.target);
+        }
+    });
+    spread
+      .querySelectorAll(".pair .prints img")
+      .forEach((img) => observer.observe(img));
+    return () => observer.disconnect();
+  }, []);
   const modal = useRef<HTMLDialogElement>(null);
   const start = useRef(0);
   const [index, set] = useState(0);
+  const [opened, setOpened] = useState(false);
   function move(n: number) {
     set((i) => (i + n + photos.length) % photos.length);
   }
   const [photo, caption] = photos[index];
-  const split = Math.ceil(photos.length / 2);
+  const split = Math.ceil(Math.min(photos.length - part * 6, 6) / 2);
   return (
     <>
-      {[0, split].map((offset) => (
+      {[part * 6, part * 6 + split].map((offset) => (
         <section key={offset}>
-          <div className={`prints`}>
+          {offset >= photos.length && (
+            <>
+              <div className={`sprig`} />
+              <h2>{wedding.names}</h2>
+            </>
+          )}
+          <div ref={offset === part * 6 ? prints : null} className={`prints`}>
             {photos.slice(offset, offset + split).map(([image, label], i) => (
               <button
-                key={image}
+                key={i}
                 onClick={() => {
+                  setOpened(true);
                   set(i + offset);
                   modal.current?.showModal();
                 }}
               >
                 <Image
                   src={`/images/${image}.webp`}
+                  loading={`lazy`}
+                  sizes={`(max-width: 767px) 80vw, 400px`}
                   width={480}
                   height={320}
-                  alt={label}
+                  alt={copy(label)}
                 />
-                {label}
+                {copy(label)}
               </button>
             ))}
           </div>
@@ -49,19 +77,23 @@ export default function Gallery() {
           if (Math.abs(d) > 40) move(d > 0 ? -1 : 1);
         }}
       >
-        <button onClick={() => modal.current?.close()}>Close ×</button>
-        <Image
-          src={`/images/${photo}.webp`}
-          width={1200}
-          height={800}
-          alt={caption}
-        />
+        <button onClick={() => modal.current?.close()}>
+          {text("Close ×")}
+        </button>
+        {opened && (
+          <Image
+            src={`/images/${photo}.webp`}
+            width={1200}
+            height={800}
+            alt={copy(caption)}
+          />
+        )}
         <div className={`actions`}>
-          <button onClick={() => move(-1)} aria-label={`Previous photo`}>
+          <button onClick={() => move(-1)} aria-label={text("Previous photo")}>
             ←
           </button>
-          {caption}
-          <button onClick={() => move(1)} aria-label={`Next photo`}>
+          {copy(caption)}
+          <button onClick={() => move(1)} aria-label={text("Next photo")}>
             →
           </button>
         </div>

@@ -1,3 +1,4 @@
+import { useLanguage } from "@/core/components/Invitation/Language";
 import { useEffect, useRef, useState } from "react";
 import { MousePointer2 } from "lucide-react";
 
@@ -170,12 +171,13 @@ export function PageTour({
   step: Step;
   show: (step: Step) => void;
 }) {
+  const { text } = useLanguage();
   const drag = step !== "keys" && step !== "closing-keys";
   return (
     <>
       <button
         type={`button`}
-        aria-label={`How to turn pages`}
+        aria-label={text("How to turn pages")}
         popoverTarget={`page-help`}
         className={`fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-20 ink-button`}
       >
@@ -184,7 +186,7 @@ export function PageTour({
       <aside
         id={`page-help`}
         popover={`auto`}
-        aria-label={`Page turning tour`}
+        aria-label={text("Page turning tour")}
         onToggle={(event) =>
           show(
             event.newState === "open" ? "drag" : drag ? null : "closing-keys",
@@ -194,17 +196,21 @@ export function PageTour({
       >
         <div aria-live={`polite`} aria-atomic={true}>
           <h2 className={`mb-1 font-semibold`}>
-            {drag ? "1 of 2 · Drag a page" : "2 of 2 · Use your keyboard"}
+            {drag
+              ? text("1 of 2 · Drag a page")
+              : text("2 of 2 · Use your keyboard")}
           </h2>
           {drag ? (
             <p>
-              Drag the right edge left to go forward. Drag the left edge right
-              to go back.
+              {text(
+                "Drag the right edge left to go forward. Drag the left edge right to go back.",
+              )}
             </p>
           ) : (
             <p>
-              Press → to go forward and ← to go back. Try the arrow keys on your
-              keyboard.
+              {text(
+                "Press → to go forward and ← to go back. Try the arrow keys on your keyboard.",
+              )}
             </p>
           )}
         </div>
@@ -224,11 +230,11 @@ export function PageTour({
                 event.currentTarget.closest("aside")?.hidePopover()
               }
             >
-              Skip tour
+              {text("Skip tour")}
             </button>
           ) : (
             <button type={`button`} onClick={() => show("drag")}>
-              Back
+              {text("Back")}
             </button>
           )}
           <button
@@ -236,7 +242,7 @@ export function PageTour({
             className={`motion-reduce:hidden`}
             onClick={() => show(drag ? "drag" : "keys")}
           >
-            Replay
+            {text("Replay")}
           </button>
           <button
             type={`button`}
@@ -247,7 +253,7 @@ export function PageTour({
                 : event.currentTarget.closest("aside")?.hidePopover()
             }
           >
-            {drag ? "Next" : "Done"}
+            {drag ? text("Next") : text("Done")}
           </button>
         </div>
       </aside>
